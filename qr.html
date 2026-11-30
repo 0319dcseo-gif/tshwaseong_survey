@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>화성센터 담당자 도구 - QR 생성 · 시트 바로가기 · 연동 점검</title>
+<title>화성센터 담당자 도구 - 시트 연동 · QR 포스터 · PDF 설문 추가</title>
 <link rel="stylesheet" href="./assets/survey.css">
 <style>
   .auth-gate {
@@ -14,94 +14,108 @@
     padding: 24px 16px;
     background: linear-gradient(155deg, var(--brand-dark) 0%, var(--brand) 60%, var(--brand-mid) 100%);
   }
-  .auth-gate.hidden {
-    display: none;
-  }
+  .auth-gate.hidden,
   .admin-app.hidden {
     display: none;
   }
+
+  /* 관리자 전용 상단 탭 바 */
+  .admin-tabs-bar {
+    position: sticky;
+    top: 0;
+    z-index: 85;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+  }
+  .admin-tabs-inner {
+    max-width: 680px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .admin-tab-btn {
+    padding: 11px 8px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-sub);
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+    text-align: center;
+    word-break: keep-all;
+    line-height: 1.3;
+  }
+  .admin-tab-btn:hover {
+    border-color: var(--brand-mid);
+    color: var(--brand);
+  }
+  .admin-tab-btn.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 76, 92, 0.22);
+  }
+  .admin-tab-panel {
+    display: none;
+    animation: fadeSlide 0.18s ease;
+  }
+  .admin-tab-panel.active {
+    display: block;
+  }
+
   .btn-row {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     margin-top: 14px;
   }
-  .btn-solid {
+  .btn-solid,
+  .btn-accent,
+  .btn-green,
+  .btn-outline {
     flex: 1;
-    min-width: 150px;
-    padding: 13px 16px;
+    min-width: 140px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: center;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    word-break: keep-all;
+  }
+  .btn-solid {
     background: var(--brand);
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    font-size: 14.5px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: center;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
   }
   .btn-accent {
-    flex: 1;
-    min-width: 150px;
-    padding: 13px 16px;
     background: var(--accent);
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    font-size: 14.5px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: center;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
   }
   .btn-green {
-    flex: 1;
-    min-width: 150px;
-    padding: 13px 16px;
     background: #16794c;
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    font-size: 14.5px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: center;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
   }
   .btn-outline {
-    flex: 1;
-    min-width: 150px;
-    padding: 13px 16px;
     background: #ffffff;
     color: var(--brand);
     border: 1.5px solid var(--brand);
-    border-radius: 10px;
-    font-size: 14.5px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: center;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
   }
+
   .sheet-link-box {
     padding: 14px 16px;
     background: var(--success-bg);
@@ -133,7 +147,7 @@
     background: var(--surface-muted);
     border: 1px solid var(--border);
     color: var(--text-sub);
-    word-break: break-all;
+    word-break: break-word;
   }
   .diag-result.ok {
     background: var(--success-bg);
@@ -150,7 +164,10 @@
     color: var(--text-muted);
     margin-top: 6px;
     line-height: 1.5;
+    word-break: keep-all;
   }
+
+  /* PDF 설문 빌더 전용 스타일 */
   .pdf-drop-box {
     border: 2px dashed #94b8c0;
     background: var(--brand-light);
@@ -173,6 +190,7 @@
     font-size: 13.5px;
     color: var(--text-muted);
     text-align: center;
+    word-break: keep-all;
   }
   .builder-q-item {
     background: var(--surface-muted);
@@ -280,11 +298,20 @@
     gap: 10px;
     margin-bottom: 10px;
   }
-  @media (max-width: 520px) {
-    .gh-grid {
-      grid-template-columns: 1fr;
-    }
+  .token-guide {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12.5px;
+    color: var(--text-sub);
+    line-height: 1.65;
   }
+  .token-guide ol {
+    margin: 6px 0 0 18px;
+  }
+
   /* 인쇄용 포스터 카드 */
   .poster-card {
     background: #ffffff;
@@ -342,6 +369,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    image-rendering: pixelated;
   }
   .poster-steps {
     display: flex;
@@ -367,12 +395,29 @@
     border-radius: 8px;
     border: 1px solid var(--border);
   }
+
+  @media (max-width: 520px) {
+    .gh-grid {
+      grid-template-columns: 1fr;
+    }
+    .admin-tab-btn {
+      font-size: 12px;
+      padding: 10px 4px;
+    }
+  }
+
   @media print {
     body {
       background: #ffffff !important;
     }
     .no-print {
       display: none !important;
+    }
+    .admin-tab-panel {
+      display: none !important;
+    }
+    #tabPanelQr {
+      display: block !important;
     }
     .container {
       max-width: 100% !important;
@@ -393,7 +438,7 @@
 </head>
 <body>
 
-<!-- 직접 URL 접속 시에도 비밀번호 인증을 요구하는 잠금 화면 -->
+<!-- 직접 URL 접속 시 비밀번호 인증 잠금 화면 -->
 <div class="auth-gate" id="authGate">
   <div class="modal-card">
     <div class="modal-icon" aria-hidden="true">
@@ -403,7 +448,7 @@
       </svg>
     </div>
     <h1 class="modal-title">화성센터 담당자 인증</h1>
-    <p class="modal-desc">관리자 도구(구글 시트 바로가기 · 연동 테스트 · QR 포스터 생성)에 접속하려면 비밀번호를 입력하세요.</p>
+    <p class="modal-desc">관리자 도구(구글 시트 연동 · QR 포스터 · PDF 설문 추가)에 접속하려면 비밀번호를 입력하세요.</p>
     <input type="password" id="gatePwInput" placeholder="비밀번호 입력" autocomplete="off">
     <div class="error-msg" id="gatePwErr">비밀번호가 일치하지 않습니다.</div>
     <div class="modal-actions">
@@ -413,7 +458,7 @@
   </div>
 </div>
 
-<!-- 인증 완료 후 표시되는 관리자 도구 본문 -->
+<!-- 인증 완료 후 관리자 도구 본문 -->
 <div class="admin-app hidden" id="adminApp">
   <header class="hero-header no-print">
     <div class="hero-inner">
@@ -430,78 +475,157 @@
         </button>
       </div>
       <h1 class="hero-title">센터 담당자 관리자 도구</h1>
-      <p class="hero-subtitle">연동된 구글 스프레드시트 바로가기, 실시간 연동 테스트, 과정별 QR 포스터 출력을 한곳에서 관리합니다.</p>
+      <p class="hero-subtitle">원하는 관리 탭을 선택해 시트 점검, QR 포스터 출력, PDF 새 설문 추가를 진행하세요.</p>
     </div>
   </header>
 
+  <!-- 3개 분리 탭 네비게이션 -->
+  <nav class="admin-tabs-bar no-print" aria-label="관리자 메뉴 탭">
+    <div class="admin-tabs-inner">
+      <button type="button" class="admin-tab-btn active" data-tab="sheet">📊 시트 연동·점검</button>
+      <button type="button" class="admin-tab-btn" data-tab="qr">🖨️ QR 포스터 생성</button>
+      <button type="button" class="admin-tab-btn" data-tab="pdf">📄 PDF 설문·GitHub</button>
+    </div>
+  </nav>
+
   <main class="container">
-    <!-- 1. 연동된 구글 스프레드시트 바로가기 카드 -->
-    <section class="card no-print">
-      <div class="card-head">
-        <div class="card-eyebrow">GOOGLE SPREADSHEET</div>
-        <h2 class="card-title">연동된 구글 스프레드시트 바로가기</h2>
-        <p class="card-desc">설문 응답이 연도·과정별로 자동 누적되는 구글 스프레드시트 주소입니다.</p>
-      </div>
+    <!-- ==================== TAB 1: 구글 시트 연동 · 점검 ==================== -->
+    <div class="admin-tab-panel active" id="tabPanelSheet">
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">GOOGLE SPREADSHEET</div>
+          <h2 class="card-title">연동된 구글 스프레드시트 바로가기</h2>
+          <p class="card-desc">설문 응답이 연도·과정별로 자동 누적되는 구글 스프레드시트입니다.</p>
+        </div>
 
-      <div class="sheet-link-box" id="sheetLinkBox">
-        <div id="sheetLinkStatus">설정된 구글 스프레드시트 주소를 불러오는 중...</div>
-        <a id="sheetLinkAnchor" class="sheet-link-url" href="#" target="_blank" rel="noopener noreferrer" style="display:none;"></a>
-      </div>
+        <div class="sheet-link-box" id="sheetLinkBox">
+          <div id="sheetLinkStatus">설정된 구글 스프레드시트 주소를 불러오는 중...</div>
+          <a id="sheetLinkAnchor" class="sheet-link-url" href="#" target="_blank" rel="noopener noreferrer" style="display:none;"></a>
+        </div>
 
-      <div class="btn-row">
-        <a id="openSheetBtn" class="btn-green" href="#" target="_blank" rel="noopener noreferrer">📊 구글 스프레드시트 열기</a>
-        <button type="button" class="btn-outline" id="copySheetUrlBtn">📋 스프레드시트 주소 복사</button>
-      </div>
-    </section>
+        <div class="btn-row">
+          <a id="openSheetBtn" class="btn-green" href="#" target="_blank" rel="noopener noreferrer">📊 구글 스프레드시트 열기</a>
+          <button type="button" class="btn-outline" id="copySheetUrlBtn">📋 스프레드시트 주소 복사</button>
+        </div>
+      </section>
 
-    <!-- 2. 구글 시트 실시간 연동 진단 카드 -->
-    <section class="card no-print">
-      <div class="card-head">
-        <div class="card-eyebrow">CONNECTION CHECK</div>
-        <h2 class="card-title">구글 시트 연동 상태 실시간 확인</h2>
-        <p class="card-desc"><code>config.js</code>의 Apps Script URL로 연결 상태와 실제 데이터 저장을 확인합니다.</p>
-      </div>
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">CONNECTION CHECK</div>
+          <h2 class="card-title">구글 시트 연동 상태 실시간 확인</h2>
+          <p class="card-desc"><code>config.js</code>의 Apps Script 웹 앱 URL로 연결 상태와 실제 데이터 기록을 검증합니다.</p>
+        </div>
 
-      <div class="question">
-        <label class="q-label" for="diagUrl">연동된 구글 Apps Script 웹 앱 URL</label>
-        <input type="text" id="diagUrl" placeholder="https://script.google.com/macros/s/.../exec">
-        <div class="url-hint">연결 확인(Ping)을 실행하면 연결된 스프레드시트 URL과 연도·과정별 시트 누적 건수가 자동 조회됩니다.</div>
-      </div>
+        <div class="question">
+          <label class="q-label" for="diagUrl">연동된 구글 Apps Script 웹 앱 URL</label>
+          <input type="text" id="diagUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          <div class="url-hint">연결 상태 확인(Ping)을 누르면 연결된 스프레드시트 주소와 연도·과정별 시트 누적 건수를 바로 조회합니다.</div>
+        </div>
 
-      <div class="btn-row">
-        <button type="button" class="btn-solid" id="pingBtn">🔍 1. 연결 상태 확인 (Ping)</button>
-        <button type="button" class="btn-accent" id="testSendBtn">🧪 2. 테스트 데이터 1건 전송</button>
-      </div>
+        <div class="btn-row">
+          <button type="button" class="btn-solid" id="pingBtn">🔍 1. 연결 상태 확인 (Ping)</button>
+          <button type="button" class="btn-accent" id="testSendBtn">🧪 2. 테스트 데이터 1건 전송</button>
+        </div>
 
-      <div class="diag-result" id="diagResult">
-        위 버튼을 눌러 구글 스프레드시트 연결 상태를 확인해 주세요.
-      </div>
-    </section>
+        <div class="diag-result" id="diagResult">
+          위 버튼을 눌러 구글 스프레드시트 연결 상태를 확인해 주세요.
+        </div>
+      </section>
+    </div>
 
-    <!-- 3. PDF 설문 자동 추가 & GitHub 바로 반영 (AI 토큰 0원) -->
-    <section class="card no-print">
-      <div class="card-head">
-        <div class="card-eyebrow">NO-TOKEN SURVEY BUILDER · PDF TO SURVEY</div>
-        <h2 class="card-title">새 설문 추가 (PDF 자동 인식 · GitHub 바로 반영)</h2>
-        <p class="card-desc">AI 토큰을 쓰지 않고 브라우저에서 PDF 설문지를 직접 읽어 새 설문을 만들고 GitHub에 바로 올립니다.</p>
-      </div>
+    <!-- ==================== TAB 2: 강의실 QR 포스터 생성 ==================== -->
+    <div class="admin-tab-panel" id="tabPanelQr">
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">QR POSTER GENERATOR</div>
+          <h2 class="card-title">강의실 QR 코드 생성 · A4 인쇄</h2>
+          <p class="card-desc">통합 메인, 개인택시, 버스양성, 일반과정 및 PDF로 추가한 설문의 전용 QR 포스터를 만듭니다.</p>
+        </div>
 
-      <div class="pdf-drop-box">
-        <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);">📄 설문지 PDF 파일 업로드 (한글·워드에서 저장한 텍스트 PDF)</div>
-        <div class="url-hint" style="margin-top:4px;">파일을 선택하면 제목·문항·객관식 보기를 자동 추출해 아래 편집기에 채워줍니다.</div>
-        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf">
-      </div>
+        <div class="question">
+          <label class="q-label" for="baseUrl">배포된 GitHub Pages 기본 주소</label>
+          <input type="text" id="baseUrl" placeholder="예: https://아이디.github.io/저장소명">
+          <div class="url-hint">GitHub Pages 배포 후 접속하면 주소가 자동으로 채워집니다.</div>
+        </div>
 
-      <div class="diag-result" id="pdfParseStatus">
-        PDF 파일을 올리거나, PDF 없이도 아래에서 문항을 직접 추가해 새 설문을 만들 수 있습니다.
-      </div>
+        <div class="question">
+          <label class="q-label" for="targetType">QR 코드 연결 대상</label>
+          <select id="targetType">
+            <option value="portal">통합 메인 (개인택시 / 버스양성 / 일반과정 선택)</option>
+            <option value="taxi">개인택시 양수교육 설문 전용</option>
+            <option value="bus">버스양성과정 설문 전용</option>
+            <option value="general">일반과정 설문 전용</option>
+          </select>
+        </div>
 
-      <details class="raw-text-box" id="pdfRawDetails" style="display:none;">
-        <summary style="cursor:pointer;font-weight:700;color:var(--brand);">추출된 PDF 원본 텍스트 보기 (필요 시 복사 참고용)</summary>
-        <pre id="pdfRawText"></pre>
-      </details>
+        <div class="question" id="coursePickerWrap" style="display:none;">
+          <label class="q-label" for="specificCourse">특정 일반과정 자동 선택 (선택사항)</label>
+          <select id="specificCourse">
+            <option value="">-- 교육생이 직접 과정 선택 --</option>
+          </select>
+          <div class="url-hint">특정 과정을 지정하면 QR 스캔 시 해당 과정이 자동으로 선택된 상태로 열립니다.</div>
+        </div>
 
-      <div style="margin-top:18px;">
+        <div class="btn-row">
+          <button type="button" class="btn-solid" id="printBtn">🖨️ A4 포스터 인쇄</button>
+          <button type="button" class="btn-outline" id="downloadBtn">💾 QR 이미지(PNG) 저장</button>
+          <button type="button" class="btn-outline" id="copyUrlBtn">🔗 설문 링크 복사</button>
+        </div>
+      </section>
+
+      <!-- 인쇄용 A4 포스터 미리보기 -->
+      <section class="poster-card" id="posterCard">
+        <div class="poster-banner">
+          <div class="poster-org" id="posterCenter">화성교통안전체험교육센터</div>
+          <div class="poster-title">모바일 교육 만족도 조사</div>
+        </div>
+        <div class="poster-body">
+          <div class="poster-course" id="posterBadge">전체 교육과정</div>
+          <div class="qr-box" id="qrBox">
+            <span style="color:#94a3b8; font-size:14px;">QR 생성 중...</span>
+          </div>
+          <div class="poster-steps">
+            <span class="poster-step-chip">① 카메라로 QR 스캔</span>
+            <span class="poster-step-chip">② 화면 링크 터치</span>
+            <span class="poster-step-chip">③ 설문 제출 완료</span>
+          </div>
+          <div class="poster-url" id="posterUrl"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: PDF 설문 자동 인식 + GitHub 반영 ==================== -->
+    <div class="admin-tab-panel" id="tabPanelPdf">
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">STEP 1 · PDF AUTO PARSE (AI 토큰 0원)</div>
+          <h2 class="card-title">PDF 설문지 업로드 및 문항 자동 인식</h2>
+          <p class="card-desc">한글(HWP)·워드에서 [PDF로 저장]한 파일을 올리면 브라우저에서 무료로 문항을 자동 추출합니다.</p>
+        </div>
+
+        <div class="pdf-drop-box">
+          <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);">📄 설문지 PDF 파일 선택</div>
+          <div class="url-hint" style="margin-top:4px;">제목, 번호 문항, 객관식 보기(①②③④), 주관식 문항을 자동 분류합니다.</div>
+          <input type="file" id="pdfFileInput" accept="application/pdf,.pdf">
+        </div>
+
+        <div class="diag-result" id="pdfParseStatus">
+          PDF 파일을 올리거나, PDF 없이도 아래에서 문항을 직접 추가해 새 설문을 만들 수 있습니다.
+        </div>
+
+        <details class="raw-text-box" id="pdfRawDetails" style="display:none;">
+          <summary style="cursor:pointer;font-weight:700;color:var(--brand);">추출된 PDF 원본 텍스트 보기 (필요 시 복사 참고용)</summary>
+          <pre id="pdfRawText"></pre>
+        </details>
+      </section>
+
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">STEP 2 · SURVEY BUILDER</div>
+          <h2 class="card-title">설문 제목 · 문항 편집 및 미리보기</h2>
+          <p class="card-desc">추출된 문항을 확인·수정하거나 새 문항을 추가한 뒤 등록 목록에 넣어주세요.</p>
+        </div>
+
         <div class="question">
           <label class="q-label" for="builderTitle">새 설문 제목<span class="required">*</span></label>
           <input type="text" id="builderTitle" placeholder="예: 2026년 어린이통학버스 안전교육 만족도 조사">
@@ -518,7 +642,7 @@
         </div>
 
         <div class="question">
-          <label class="q-label">설문 문항 편집</label>
+          <label class="q-label">설문 문항 목록</label>
           <div id="builderQuestionsList"></div>
           <div class="btn-row">
             <button type="button" class="btn-outline" id="addQuestionBtn">+ 문항 직접 추가</button>
@@ -526,110 +650,70 @@
             <button type="button" class="btn-solid" id="addToListBtn">✓ 아래 등록 목록에 추가</button>
           </div>
         </div>
+      </section>
 
-        <div class="question" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+      <section class="card no-print">
+        <div class="card-head">
+          <div class="card-eyebrow">STEP 3 · GITHUB AUTO DEPLOY</div>
+          <h2 class="card-title">등록 목록 관리 및 GitHub 바로 반영</h2>
+          <p class="card-desc">저장하면 <code>surveys.json</code>이 업데이트되어 메인 화면·QR 포스터·구글 시트에 자동 연동됩니다.</p>
+        </div>
+
+        <div class="question">
           <label class="q-label">현재 등록된 추가 설문 목록 (<code>surveys.json</code>)</label>
           <div id="savedSurveysList"></div>
         </div>
 
-        <div class="question" style="margin-top:18px;padding:16px;background:var(--surface-muted);border:1px solid var(--border);border-radius:12px;">
-          <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);margin-bottom:8px;">GitHub 자동 저장 · 배포 설정</div>
-          <div class="gh-grid">
-            <div>
-              <label class="q-label" for="ghOwner" style="font-size:13.5px;">GitHub 아이디</label>
-              <input type="text" id="ghOwner" placeholder="예: hwaseong-ts">
-            </div>
-            <div>
-              <label class="q-label" for="ghRepo" style="font-size:13.5px;">저장소 이름</label>
-              <input type="text" id="ghRepo" placeholder="예: hwaseong-survey">
-            </div>
+        <div class="gh-grid">
+          <div>
+            <label class="q-label" for="ghOwner" style="font-size:13.5px;">GitHub 아이디 (자동 감지)</label>
+            <input type="text" id="ghOwner" placeholder="예: 0319dcseo-gif">
           </div>
           <div>
-            <label class="q-label" for="ghToken" style="font-size:13.5px;">GitHub Personal Access Token (이 브라우저에만 보관, 코드에 저장 안 됨)</label>
-            <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
-            <label class="bq-req-label" style="margin-top:8px;">
-              <input type="checkbox" id="ghRemember"> 이 PC 브라우저에 토큰 기억하기
-            </label>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn-outline" id="syncFromGithubBtn">🔄 GitHub 목록 불러오기</button>
-            <button type="button" class="btn-accent" id="publishGithubBtn">🚀 GitHub에 바로 저장 · 배포하기</button>
-            <button type="button" class="btn-outline" id="downloadJsonBtn">💾 surveys.json 파일 다운로드</button>
-          </div>
-          <div class="diag-result" id="ghPublishStatus">
-            설문을 목록에 추가한 뒤 <strong>[GitHub에 바로 저장]</strong>하거나, 토큰 없이 <strong>[surveys.json 다운로드]</strong> 후 GitHub에 업로드할 수 있습니다.
+            <label class="q-label" for="ghRepo" style="font-size:13.5px;">저장소 이름 (자동 감지)</label>
+            <input type="text" id="ghRepo" placeholder="예: tshwaseong_survey">
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- 4. QR 생성 컨트롤 -->
-    <section class="card no-print">
-      <div class="card-head">
-        <div class="card-eyebrow">QR POSTER GENERATOR</div>
-        <h2 class="card-title">강의실 QR 코드 생성 · A4 인쇄</h2>
-        <p class="card-desc">통합 메인 또는 과정별 전용 QR 코드를 만들어 강의실에 게시하거나 PPT에 삽입하세요.</p>
-      </div>
-
-      <div class="question">
-        <label class="q-label" for="baseUrl">배포된 GitHub Pages 기본 주소</label>
-        <input type="text" id="baseUrl" placeholder="예: https://hwaseong-ts.github.io/hwaseong-survey">
-        <div class="url-hint">GitHub Pages 배포 후 접속하면 주소가 자동으로 채워집니다.</div>
-      </div>
-
-      <div class="question">
-        <label class="q-label" for="targetType">QR 코드 연결 대상</label>
-        <select id="targetType">
-          <option value="portal">통합 메인 (개인택시 / 버스양성 / 일반과정 선택)</option>
-          <option value="taxi">개인택시 양수교육 설문 전용</option>
-          <option value="bus">버스양성과정 설문 전용</option>
-          <option value="general">일반과정 설문 전용</option>
-        </select>
-      </div>
-
-      <div class="question" id="coursePickerWrap" style="display:none;">
-        <label class="q-label" for="specificCourse">특정 일반과정 자동 선택 (선택사항)</label>
-        <select id="specificCourse">
-          <option value="">-- 교육생이 직접 과정 선택 --</option>
-        </select>
-        <div class="url-hint">특정 과정을 지정하면 QR 스캔 시 해당 과정이 자동으로 선택된 상태로 열립니다.</div>
-      </div>
-
-      <div class="btn-row">
-        <button type="button" class="btn-solid" id="printBtn">🖨️ A4 포스터 인쇄</button>
-        <button type="button" class="btn-outline" id="downloadBtn">💾 QR 이미지(PNG) 저장</button>
-        <button type="button" class="btn-outline" id="copyUrlBtn">🔗 설문 링크 복사</button>
-      </div>
-
-      <div style="text-align:center;">
-        <a class="back-link" href="./">← 설문 메인 화면으로 돌아가기</a>
-      </div>
-    </section>
-
-    <!-- 4. 인쇄용 A4 포스터 미리보기 -->
-    <section class="poster-card" id="posterCard">
-      <div class="poster-banner">
-        <div class="poster-org" id="posterCenter">화성교통안전체험교육센터</div>
-        <div class="poster-title">모바일 교육 만족도 조사</div>
-      </div>
-      <div class="poster-body">
-        <div class="poster-course" id="posterBadge">전체 교육과정</div>
-        <div class="qr-box" id="qrBox">
-          <span style="color:#94a3b8; font-size:14px;">QR 생성 중...</span>
+        <div class="question">
+          <label class="q-label" for="ghToken" style="font-size:13.5px;">GitHub Personal Access Token (내 PC 브라우저에만 저장, 코드에 미포함)</label>
+          <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
+          <label class="bq-req-label" style="margin-top:8px;">
+            <input type="checkbox" id="ghRemember"> 이 PC 브라우저에 토큰 기억하기
+          </label>
         </div>
-        <div class="poster-steps">
-          <span class="poster-step-chip">① 카메라로 QR 스캔</span>
-          <span class="poster-step-chip">② 화면 링크 터치</span>
-          <span class="poster-step-chip">③ 설문 제출 완료</span>
+
+        <div class="btn-row">
+          <button type="button" class="btn-outline" id="syncFromGithubBtn">🔄 GitHub 목록 불러오기</button>
+          <button type="button" class="btn-accent" id="publishGithubBtn">🚀 GitHub에 바로 저장 · 배포하기</button>
+          <button type="button" class="btn-outline" id="downloadJsonBtn">💾 surveys.json 다운로드</button>
         </div>
-        <div class="poster-url" id="posterUrl"></div>
-      </div>
-    </section>
+
+        <div class="diag-result" id="ghPublishStatus">
+          설문을 목록에 추가한 뒤 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 누르거나, 토큰 없이 <strong>[💾 surveys.json 다운로드]</strong> 후 GitHub에 업로드하세요.
+        </div>
+
+        <details class="token-guide">
+          <summary style="cursor:pointer;font-weight:800;color:var(--brand);">🔑 GitHub Token 발급 방법 (최초 1회, 1분 소요)</summary>
+          <ol>
+            <li>GitHub 로그인 → 오른쪽 위 프로필 클릭 → <strong>Settings</strong> → 왼쪽 맨 아래 <strong>Developer settings</strong></li>
+            <li><strong>Personal access tokens → Fine-grained tokens → Generate new token</strong> 클릭</li>
+            <li><strong>Repository access</strong>에서 <strong>Only select repositories</strong> 선택 → 내 설문 저장소 1개만 체크</li>
+            <li><strong>Permissions → Repository permissions → Contents</strong>를 <strong>Read and write</strong>로 변경</li>
+            <li>맨 아래 <strong>Generate token</strong> 클릭 후 나오는 <code>github_pat_...</code> 문자열을 위 칸에 붙여넣기</li>
+          </ol>
+        </details>
+      </section>
+    </div>
+
+    <div class="no-print" style="text-align:center;margin-top:10px;">
+      <a class="back-link" href="./">← 설문 메인 화면으로 돌아가기</a>
+    </div>
   </main>
 </div>
 
 <script src="./config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="./assets/admin-builder.js"></script>
 <script>
 (function () {
@@ -682,6 +766,40 @@
     document.getElementById('centerNameTop').textContent = centerName;
     document.getElementById('posterCenter').textContent = centerName;
 
+    // 탭 전환 로직
+    var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.admin-tab-btn'));
+    var tabMap = {
+      sheet: document.getElementById('tabPanelSheet'),
+      qr: document.getElementById('tabPanelQr'),
+      pdf: document.getElementById('tabPanelPdf')
+    };
+
+    function activateTab(tabKey) {
+      tabBtns.forEach(function (b) {
+        b.classList.toggle('active', b.dataset.tab === tabKey);
+      });
+      Object.keys(tabMap).forEach(function (k) {
+        tabMap[k].classList.toggle('active', k === tabKey);
+      });
+      if (tabKey === 'qr') {
+        renderQr();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    tabBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activateTab(btn.dataset.tab);
+      });
+    });
+
+    // URL 해시(#pdf, #qr 등)로 특정 탭 바로 열기 지원
+    var initHash = (window.location.hash || '').replace('#', '');
+    if (tabMap[initHash]) {
+      activateTab(initHash);
+    }
+
+    // ==================== TAB 1: 구글 시트 연동 점검 ====================
     var diagUrlEl = document.getElementById('diagUrl');
     var diagResultEl = document.getElementById('diagResult');
     var sheetLinkBox = document.getElementById('sheetLinkBox');
@@ -779,6 +897,36 @@
       document.body.appendChild(script);
     }
 
+    function handlePingResult(res) {
+      if (!res || !res.ok) {
+        showDiag('err', '❌ 서버 응답 오류: ' + JSON.stringify(res));
+        return;
+      }
+      if (res.spreadsheetUrl) {
+        renderSpreadsheetLink(res.spreadsheetUrl, '✅ 실시간 확인된 연동 스프레드시트 (' + res.spreadsheetName + '):');
+      }
+      var sheetItems = '';
+      if (Array.isArray(res.sheets) && res.sheets.length > 0) {
+        sheetItems = res.sheets
+          .map(function (s) { return '• ' + s.name + ': <strong>' + s.count + '명</strong>'; })
+          .join('<br>');
+      } else if (res.sheets && typeof res.sheets === 'object' && !Array.isArray(res.sheets)) {
+        sheetItems = '• 구버전 Code.gs가 배포되어 있습니다. 최신 Code.gs로 새 버전 배포를 권장합니다.';
+      } else {
+        sheetItems = '• 아직 생성된 과정 시트가 없습니다. (setupSheets 실행 또는 첫 설문 제출 시 자동 생성)';
+      }
+
+      showDiag(
+        'ok',
+        '<strong>✅ 구글 시트 연동 정상!</strong><br>' +
+          '• 스프레드시트명: <strong>' + (res.spreadsheetName || '-') + '</strong><br>' +
+          '• 요약대시보드: ' + (res.dashboard ? '정상 생성됨' : '미생성 (setupSheets 실행 권장)') + '<br>' +
+          '<strong>[연도 · 과정별 누적 현황]</strong><br>' +
+          sheetItems + '<br>' +
+          '• 확인시각: ' + (res.serverTime || '-')
+      );
+    }
+
     document.getElementById('pingBtn').addEventListener('click', function () {
       var url = diagUrlEl.value.trim();
       if (!validGasUrl(url)) {
@@ -786,33 +934,23 @@
         return;
       }
       showDiag('', '⏳ 구글 스프레드시트 서버와 통신 중입니다...');
-      jsonpRequest(
-        url + '?action=ping',
-        function (res) {
-          if (!res || !res.ok) {
-            showDiag('err', '❌ 서버 응답 오류: ' + JSON.stringify(res));
-            return;
-          }
-          if (res.spreadsheetUrl) {
-            renderSpreadsheetLink(res.spreadsheetUrl, '✅ 실시간 확인된 연동 스프레드시트 (' + res.spreadsheetName + '):');
-          }
-          var sheetItems = Array.isArray(res.sheets) && res.sheets.length > 0
-            ? res.sheets.map(function (s) { return '• ' + s.name + ': <strong>' + s.count + '명</strong>'; }).join('<br>')
-            : '• 아직 생성된 과정 시트가 없습니다. (setupSheets 실행 또는 첫 설문 제출 시 자동 생성)';
-          showDiag(
-            'ok',
-            '<strong>✅ 구글 시트 연동 정상!</strong><br>' +
-              '• 스프레드시트명: <strong>' + res.spreadsheetName + '</strong><br>' +
-              '• 요약대시보드: ' + (res.dashboard ? '정상 생성됨' : '미생성 (setupSheets 실행 권장)') + '<br>' +
-              '<strong>[연도 · 과정별 누적 현황]</strong><br>' +
-              sheetItems + '<br>' +
-              '• 확인시각: ' + res.serverTime
+
+      // 1차: 표준 fetch JSON, 실패 시 JSONP 폴백
+      fetch(url + '?action=ping', { method: 'GET', redirect: 'follow' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(handlePingResult)
+        .catch(function () {
+          jsonpRequest(
+            url + '?action=ping',
+            handlePingResult,
+            function (errMsg) {
+              showDiag('err', '❌ 연결 실패: ' + errMsg);
+            }
           );
-        },
-        function (errMsg) {
-          showDiag('err', '❌ 연결 실패: ' + errMsg);
-        }
-      );
+        });
     });
 
     document.getElementById('testSendBtn').addEventListener('click', function () {
@@ -860,7 +998,7 @@
               'ok',
               '<strong>✅ 테스트 데이터 저장 성공!</strong><br>' +
                 '• 저장된 시트: <strong>' + data.sheet + '</strong> (' + data.row + '번째 행)<br>' +
-                '• 상단의 <strong>구글 스프레드시트 열기</strong> 버튼으로 들어가 <code>' + data.sheet + '</code> 탭과 <code>요약대시보드</code>를 확인한 뒤 테스트 행을 삭제해 주세요.'
+                '• 위 <strong>구글 스프레드시트 열기</strong> 버튼으로 들어가 <code>' + data.sheet + '</code> 탭과 <code>요약대시보드</code>를 확인한 뒤 테스트 행을 삭제해 주세요.'
             );
           } else {
             showDiag('err', '❌ 저장 실패: ' + JSON.stringify(data));
@@ -870,12 +1008,13 @@
           showDiag(
             'err',
             '❌ 전송 확인 실패 (' + err.message + ')<br>' +
-              'Apps Script 배포 시 <strong>액세스 권한이 있는 사용자: 모든 사용자</strong>로 설정했는지 확인해 주세요.'
+              '• Apps Script 배포 시 <strong>액세스 권한이 있는 사용자: 모든 사용자</strong>로 설정했는지 확인해 주세요.<br>' +
+              '• 코드를 수정했다면 <strong>[배포] → [배포 관리] → 연필(수정) → 버전: 새 버전 → [배포]</strong>를 꼭 눌러야 합니다.'
           );
         });
     });
 
-    // QR 코드 생성 로직
+    // ==================== TAB 2: QR 포스터 생성기 ====================
     var baseUrlEl = document.getElementById('baseUrl');
     var targetTypeEl = document.getElementById('targetType');
     var courseWrap = document.getElementById('coursePickerWrap');
@@ -883,6 +1022,7 @@
     var qrBox = document.getElementById('qrBox');
     var posterBadge = document.getElementById('posterBadge');
     var posterUrlEl = document.getElementById('posterUrl');
+    var customSurveysMap = {};
 
     if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
       var detected = window.location.origin + window.location.pathname.replace(/\/qr\.html$/i, '');
@@ -898,8 +1038,6 @@
       opt.textContent = c;
       specificCourseEl.appendChild(opt);
     });
-
-    var customSurveysMap = {};
 
     function refreshCustomQrOptions(list) {
       customSurveysMap = {};
@@ -947,35 +1085,59 @@
       return { url: base + '/', label: '전체 교육과정 (택시 · 버스양성 · 일반)' };
     }
 
+    function drawQrCanvas(url) {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      var count = qr.getModuleCount();
+      var quiet = 4;
+      var total = count + quiet * 2;
+      var size = 360;
+      var scale = Math.floor(size / total);
+      var canvasSize = scale * total;
+
+      var canvas = document.createElement('canvas');
+      canvas.width = canvasSize;
+      canvas.height = canvasSize;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvasSize, canvasSize);
+      ctx.fillStyle = '#0a3440';
+
+      for (var r = 0; r < count; r++) {
+        for (var c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+          }
+        }
+      }
+      return canvas;
+    }
+
+    function renderFallbackImg(url) {
+      var img = document.createElement('img');
+      img.alt = '만족도 조사 QR 코드';
+      img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data=' + encodeURIComponent(url);
+      img.onerror = function () {
+        img.onerror = null;
+        img.src = 'https://quickchart.io/qr?size=360&margin=2&text=' + encodeURIComponent(url);
+      };
+      qrBox.appendChild(img);
+    }
+
     function renderQr() {
       var info = buildTargetInfo();
       posterBadge.textContent = info.label;
       posterUrlEl.textContent = info.url;
       qrBox.innerHTML = '';
 
-      if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
-        var canvas = document.createElement('canvas');
-        window.QRCode.toCanvas(
-          canvas,
-          info.url,
-          { width: 320, margin: 1, color: { dark: '#0a3440', light: '#ffffff' }, errorCorrectionLevel: 'M' },
-          function (err) {
-            if (err) renderFallbackImg(info.url);
-            else qrBox.appendChild(canvas);
-          }
-        );
-      } else {
-        renderFallbackImg(info.url);
+      if (typeof window.qrcode === 'function') {
+        try {
+          qrBox.appendChild(drawQrCanvas(info.url));
+          return;
+        } catch (e) {}
       }
-    }
-
-    function renderFallbackImg(url) {
-      var img = document.createElement('img');
-      img.alt = '만족도 조사 QR 코드';
-      img.src =
-        'https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=8&data=' +
-        encodeURIComponent(url);
-      qrBox.appendChild(img);
+      renderFallbackImg(info.url);
     }
 
     targetTypeEl.addEventListener('change', function () {
@@ -1018,6 +1180,8 @@
     });
 
     renderQr();
+
+    // ==================== TAB 3: PDF 설문 추가 · GitHub 반영 초기화 ====================
     if (window.initHwaseongSurveyBuilder) {
       window.initHwaseongSurveyBuilder({
         onSurveysChanged: refreshCustomQrOptions
