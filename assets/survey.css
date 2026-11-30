@@ -859,6 +859,21 @@ textarea {
   display: none;
 }
 
+.age-preview {
+  display: none;
+  margin-top: 8px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.age-preview.show {
+  display: block;
+}
+
 .error-msg.show {
   display: block;
 }

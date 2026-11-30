@@ -151,6 +151,140 @@
     margin-top: 6px;
     line-height: 1.5;
   }
+  .pdf-drop-box {
+    border: 2px dashed #94b8c0;
+    background: var(--brand-light);
+    border-radius: 14px;
+    padding: 20px 16px;
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .pdf-drop-box input[type='file'] {
+    margin-top: 10px;
+    background: #ffffff;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .builder-empty {
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--surface-muted);
+    border: 1px dashed var(--border);
+    font-size: 13.5px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .builder-q-item {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .builder-q-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .builder-q-num {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--brand);
+  }
+  .builder-q-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .mini-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--text-sub);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mini-btn.danger {
+    color: var(--danger);
+    border-color: #fecaca;
+    background: #fff5f5;
+  }
+  .builder-q-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .builder-q-row select {
+    flex: 1;
+    padding: 10px 34px 10px 12px;
+    font-size: 14px;
+  }
+  .bq-req-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-sub);
+    white-space: nowrap;
+  }
+  .saved-sv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .saved-sv-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .saved-sv-info strong {
+    font-size: 14.5px;
+    color: var(--text);
+  }
+  .saved-sv-info span {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .raw-text-box {
+    margin-top: 10px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .raw-text-box pre {
+    white-space: pre-wrap;
+    max-height: 180px;
+    overflow: auto;
+    margin-top: 8px;
+    color: var(--text-sub);
+    font-family: inherit;
+    line-height: 1.5;
+  }
+  .gh-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 520px) {
+    .gh-grid {
+      grid-template-columns: 1fr;
+    }
+  }
   /* 인쇄용 포스터 카드 */
   .poster-card {
     background: #ffffff;
@@ -344,7 +478,92 @@
       </div>
     </section>
 
-    <!-- 3. QR 생성 컨트롤 -->
+    <!-- 3. PDF 설문 자동 추가 & GitHub 바로 반영 (AI 토큰 0원) -->
+    <section class="card no-print">
+      <div class="card-head">
+        <div class="card-eyebrow">NO-TOKEN SURVEY BUILDER · PDF TO SURVEY</div>
+        <h2 class="card-title">새 설문 추가 (PDF 자동 인식 · GitHub 바로 반영)</h2>
+        <p class="card-desc">AI 토큰을 쓰지 않고 브라우저에서 PDF 설문지를 직접 읽어 새 설문을 만들고 GitHub에 바로 올립니다.</p>
+      </div>
+
+      <div class="pdf-drop-box">
+        <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);">📄 설문지 PDF 파일 업로드 (한글·워드에서 저장한 텍스트 PDF)</div>
+        <div class="url-hint" style="margin-top:4px;">파일을 선택하면 제목·문항·객관식 보기를 자동 추출해 아래 편집기에 채워줍니다.</div>
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf">
+      </div>
+
+      <div class="diag-result" id="pdfParseStatus">
+        PDF 파일을 올리거나, PDF 없이도 아래에서 문항을 직접 추가해 새 설문을 만들 수 있습니다.
+      </div>
+
+      <details class="raw-text-box" id="pdfRawDetails" style="display:none;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--brand);">추출된 PDF 원본 텍스트 보기 (필요 시 복사 참고용)</summary>
+        <pre id="pdfRawText"></pre>
+      </details>
+
+      <div style="margin-top:18px;">
+        <div class="question">
+          <label class="q-label" for="builderTitle">새 설문 제목<span class="required">*</span></label>
+          <input type="text" id="builderTitle" placeholder="예: 2026년 어린이통학버스 안전교육 만족도 조사">
+        </div>
+        <div class="gh-grid">
+          <div>
+            <label class="q-label" for="builderBadge">배지 이름</label>
+            <input type="text" id="builderBadge" value="추가 설문" placeholder="예: 특별교육">
+          </div>
+          <div>
+            <label class="q-label" for="builderDesc">안내 문구</label>
+            <input type="text" id="builderDesc" placeholder="예: 약 1~2분 소요됩니다.">
+          </div>
+        </div>
+
+        <div class="question">
+          <label class="q-label">설문 문항 편집</label>
+          <div id="builderQuestionsList"></div>
+          <div class="btn-row">
+            <button type="button" class="btn-outline" id="addQuestionBtn">+ 문항 직접 추가</button>
+            <button type="button" class="btn-outline" id="previewSurveyBtn">👁️ 설문 미리보기</button>
+            <button type="button" class="btn-solid" id="addToListBtn">✓ 아래 등록 목록에 추가</button>
+          </div>
+        </div>
+
+        <div class="question" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+          <label class="q-label">현재 등록된 추가 설문 목록 (<code>surveys.json</code>)</label>
+          <div id="savedSurveysList"></div>
+        </div>
+
+        <div class="question" style="margin-top:18px;padding:16px;background:var(--surface-muted);border:1px solid var(--border);border-radius:12px;">
+          <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);margin-bottom:8px;">GitHub 자동 저장 · 배포 설정</div>
+          <div class="gh-grid">
+            <div>
+              <label class="q-label" for="ghOwner" style="font-size:13.5px;">GitHub 아이디</label>
+              <input type="text" id="ghOwner" placeholder="예: hwaseong-ts">
+            </div>
+            <div>
+              <label class="q-label" for="ghRepo" style="font-size:13.5px;">저장소 이름</label>
+              <input type="text" id="ghRepo" placeholder="예: hwaseong-survey">
+            </div>
+          </div>
+          <div>
+            <label class="q-label" for="ghToken" style="font-size:13.5px;">GitHub Personal Access Token (이 브라우저에만 보관, 코드에 저장 안 됨)</label>
+            <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
+            <label class="bq-req-label" style="margin-top:8px;">
+              <input type="checkbox" id="ghRemember"> 이 PC 브라우저에 토큰 기억하기
+            </label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-outline" id="syncFromGithubBtn">🔄 GitHub 목록 불러오기</button>
+            <button type="button" class="btn-accent" id="publishGithubBtn">🚀 GitHub에 바로 저장 · 배포하기</button>
+            <button type="button" class="btn-outline" id="downloadJsonBtn">💾 surveys.json 파일 다운로드</button>
+          </div>
+          <div class="diag-result" id="ghPublishStatus">
+            설문을 목록에 추가한 뒤 <strong>[GitHub에 바로 저장]</strong>하거나, 토큰 없이 <strong>[surveys.json 다운로드]</strong> 후 GitHub에 업로드할 수 있습니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. QR 생성 컨트롤 -->
     <section class="card no-print">
       <div class="card-head">
         <div class="card-eyebrow">QR POSTER GENERATOR</div>
@@ -411,6 +630,7 @@
 
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="./assets/admin-builder.js"></script>
 <script>
 (function () {
   var config = window.SURVEY_CONFIG || {};
@@ -679,9 +899,35 @@
       specificCourseEl.appendChild(opt);
     });
 
+    var customSurveysMap = {};
+
+    function refreshCustomQrOptions(list) {
+      customSurveysMap = {};
+      Array.prototype.slice.call(targetTypeEl.querySelectorAll('option[data-custom="1"]')).forEach(function (o) {
+        o.parentNode.removeChild(o);
+      });
+      (list || []).forEach(function (sv) {
+        customSurveysMap[sv.id] = sv;
+        var opt = document.createElement('option');
+        opt.value = 'custom:' + sv.id;
+        opt.dataset.custom = '1';
+        opt.textContent = '[추가설문] ' + sv.title;
+        targetTypeEl.appendChild(opt);
+      });
+      renderQr();
+    }
+
     function buildTargetInfo() {
       var base = baseUrlEl.value.trim().replace(/\/$/, '');
       var type = targetTypeEl.value;
+      if (type.indexOf('custom:') === 0) {
+        var cid = type.slice(7);
+        var csv = customSurveysMap[cid];
+        return {
+          url: base + '/custom/?id=' + encodeURIComponent(cid),
+          label: csv ? csv.title : cid
+        };
+      }
       if (type === 'taxi') {
         return { url: base + '/taxi/', label: '개인택시 양수교육' };
       }
@@ -772,6 +1018,11 @@
     });
 
     renderQr();
+    if (window.initHwaseongSurveyBuilder) {
+      window.initHwaseongSurveyBuilder({
+        onSurveysChanged: refreshCustomQrOptions
+      });
+    }
   }
 })();
 </script>

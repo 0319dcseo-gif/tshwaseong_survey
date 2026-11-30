@@ -152,7 +152,7 @@
     </div>
   </div>
 
-  <div class="portal-grid">
+  <div class="portal-grid" id="portalGrid">
     <!-- 1. 개인택시 양수교육 설문 -->
     <a class="portal-card" href="./taxi/">
       <div class="portal-icon-box taxi" aria-hidden="true">
@@ -281,6 +281,44 @@
     if (e.key === 'Enter') verifyPassword();
     if (e.key === 'Escape') closeModal();
   });
+
+  // 관리자 도구에서 PDF/빌더로 추가한 설문(surveys.json) 자동 표시
+  if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+    fetch('./surveys.json?v=' + Date.now())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var list = (data && data.surveys) || [];
+        var grid = document.getElementById('portalGrid');
+        if (!grid || list.length === 0) return;
+
+        function esc(s) {
+          return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        list.forEach(function (sv) {
+          var a = document.createElement('a');
+          a.className = 'portal-card';
+          a.href = './custom/?id=' + encodeURIComponent(sv.id);
+          a.innerHTML =
+            '<div class="portal-icon-box general" aria-hidden="true">' +
+              '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+                '<polyline points="14 2 14 8 20 8"/>' +
+                '<line x1="16" y1="13" x2="8" y2="13"/>' +
+                '<line x1="16" y1="17" x2="8" y2="17"/>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="portal-body">' +
+              '<span class="portal-badge general">' + esc(sv.badge || '추가 설문') + '</span>' +
+              '<div class="portal-title">' + esc(sv.title) + '</div>' +
+              '<div class="portal-desc">' + esc(sv.description || ('총 ' + ((sv.questions || []).length) + '문항')) + '</div>' +
+            '</div>' +
+            '<span class="portal-chevron">›</span>';
+          grid.appendChild(a);
+        });
+      })
+      .catch(function () {});
+  }
 })();
 </script>
 </body>

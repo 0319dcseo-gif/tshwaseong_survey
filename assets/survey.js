@@ -342,19 +342,91 @@
       }
     });
 
-    ['age', 'bizYear', 'bizMonth', 'privYear', 'satisfiedEtcText'].forEach(
-      function (id) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener('input', function () {
-          if (id === 'age') clearErr('err-age');
-          if (id === 'bizYear' || id === 'bizMonth') clearErr('err-bizExp');
-          if (id === 'privYear') clearErr('err-privCareer');
-          if (id === 'satisfiedEtcText') clearErr('err-satisfied');
-          updateProgress();
-        });
+    // 생년월일(6자리 YYMMDD 또는 8자리 YYYYMMDD) → 만 나이 자동 계산
+    function parseBirthAge(raw) {
+      var digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length !== 6 && digits.length !== 8) return null;
+
+      var today = new Date();
+      var nowY = today.getFullYear();
+      var nowM = today.getMonth() + 1;
+      var nowD = today.getDate();
+
+      var fullYear, mm, dd;
+      if (digits.length === 8) {
+        fullYear = parseInt(digits.slice(0, 4), 10);
+        mm = parseInt(digits.slice(4, 6), 10);
+        dd = parseInt(digits.slice(6, 8), 10);
+      } else {
+        var yy = parseInt(digits.slice(0, 2), 10);
+        mm = parseInt(digits.slice(2, 4), 10);
+        dd = parseInt(digits.slice(4, 6), 10);
+        // 교육생(성인 운전자) 기준: 2000+yy가 만 18세 이상이면 2000년대, 아니면 1900년대
+        fullYear = 2000 + yy <= nowY - 18 ? 2000 + yy : 1900 + yy;
       }
-    );
+
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+      var checkDate = new Date(fullYear, mm - 1, dd);
+      if (
+        checkDate.getFullYear() !== fullYear ||
+        checkDate.getMonth() !== mm - 1 ||
+        checkDate.getDate() !== dd
+      ) {
+        return null;
+      }
+
+      var age = nowY - fullYear;
+      if (nowM < mm || (nowM === mm && nowD < dd)) {
+        age -= 1;
+      }
+      if (age < 18 || age > 100) return null;
+      return {
+        age: age,
+        year: fullYear,
+        month: String(mm).padStart(2, '0'),
+        day: String(dd).padStart(2, '0')
+      };
+    }
+
+    var birthInput = document.getElementById('birthDate');
+    var agePreview = document.getElementById('agePreview');
+    if (birthInput) {
+      birthInput.addEventListener('input', function () {
+        var clean = this.value.replace(/\D/g, '').slice(0, 8);
+        if (this.value !== clean) this.value = clean;
+        var parsed = parseBirthAge(clean);
+        if (parsed) {
+          clearErr('err-age');
+          if (agePreview) {
+            agePreview.textContent =
+              '✓ ' +
+              parsed.year +
+              '년 ' +
+              parsed.month +
+              '월 ' +
+              parsed.day +
+              '일생 · 만 ' +
+              parsed.age +
+              '세로 자동 계산됩니다';
+            agePreview.classList.add('show');
+          }
+        } else if (agePreview) {
+          agePreview.classList.remove('show');
+        }
+        updateProgress();
+      });
+    }
+
+    ['bizYear', 'privYear', 'satisfiedEtcText'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', function () {
+        if (id === 'bizYear') clearErr('err-bizExp');
+        if (id === 'privYear') clearErr('err-privCareer');
+        if (id === 'satisfiedEtcText') clearErr('err-satisfied');
+        updateProgress();
+      });
+    });
 
     // 단계별 유효성 검사
     function validateStep(stepIndex) {
@@ -380,8 +452,8 @@
           }
         }
         if (!eduDateEl.value) markErr('err-eduDate', 'eduDate');
-        var ageVal = parseInt(document.getElementById('age').value, 10);
-        if (!ageVal || ageVal < 18 || ageVal > 100) markErr('err-age', 'age');
+        var birthParsed = parseBirthAge(birthInput ? birthInput.value : '');
+        if (!birthParsed) markErr('err-age', 'birthDate');
         if (!document.querySelector('input[name="gender"]:checked')) {
           markErr('err-gender', 'err-gender');
         }
@@ -389,10 +461,7 @@
         if (!bizCk) {
           markErr('err-bizExp', 'err-bizExp');
         } else if (['1', '2', '3', '4', '5'].indexOf(bizCk.value) > -1) {
-          if (
-            document.getElementById('bizYear').value === '' &&
-            document.getElementById('bizMonth').value === ''
-          ) {
+          if (document.getElementById('bizYear').value === '') {
             markErr('err-bizExp', 'bizCareerBox');
           }
         }
@@ -493,16 +562,13 @@
         if (document.querySelector('input[name="transfer"]:checked')) done++;
       }
 
-      if (document.getElementById('age').value) done++;
+      if (parseBirthAge(birthInput ? birthInput.value : '')) done++;
       if (document.querySelector('input[name="gender"]:checked')) done++;
 
       var bizCk = document.querySelector('input[name="bizExp"]:checked');
       if (bizCk) {
         if (['1', '2', '3', '4', '5'].indexOf(bizCk.value) > -1) {
-          if (
-            document.getElementById('bizYear').value !== '' ||
-            document.getElementById('bizMonth').value !== ''
-          ) {
+          if (document.getElementById('bizYear').value !== '') {
             done++;
           }
         } else {
@@ -564,10 +630,11 @@
       var bizCk = document.querySelector('input[name="bizExp"]:checked');
       var hasBiz = ['1', '2', '3', '4', '5'].indexOf(bizCk.value) > -1;
       var bizMonths = hasBiz
-        ? parseInt(document.getElementById('bizYear').value || '0', 10) * 12 +
-          parseInt(document.getElementById('bizMonth').value || '0', 10)
+        ? parseInt(document.getElementById('bizYear').value || '0', 10) * 12
         : '';
       var privMonths = parseInt(document.getElementById('privYear').value || '0', 10) * 12;
+      var birthInfo = parseBirthAge(birthInput ? birthInput.value : '');
+      var calculatedAge = birthInfo ? birthInfo.age : '';
       var transferCk = document.querySelector('input[name="transfer"]:checked');
       var satCk = document.querySelector('input[name="satisfied"]:checked');
       var satText =
@@ -588,7 +655,7 @@
         centerName: config.CENTER_NAME || '화성교통안전체험교육센터',
         courseName: resolvedCourse,
         eduDate: eduDateEl.value,
-        age: String(parseInt(document.getElementById('age').value, 10)),
+        age: String(calculatedAge),
         gender: document.querySelector('input[name="gender"]:checked').value,
         bizExp: bizCk.value,
         bizMonths: String(bizMonths),

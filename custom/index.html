@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>화성교통안전체험교육센터 맞춤형 설문조사</title>
+<link rel="stylesheet" href="../assets/survey.css">
+<style>
+  .scale5-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .scale5-btn {
+    border: 1.5px solid var(--border);
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 10px 4px;
+    text-align: center;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .scale5-num {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+  .scale5-txt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    word-break: keep-all;
+    line-height: 1.25;
+  }
+  .scale5-btn.selected {
+    background: var(--brand);
+    border-color: var(--brand);
+    box-shadow: 0 3px 10px rgba(15, 76, 92, 0.22);
+  }
+  .scale5-btn.selected .scale5-num,
+  .scale5-btn.selected .scale5-txt {
+    color: #ffffff;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    background: #ffffff;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+  }
+  .empty-state h2 {
+    font-size: 20px;
+    color: var(--brand-dark);
+    margin-bottom: 10px;
+  }
+  .empty-state p {
+    font-size: 14.5px;
+    color: var(--text-sub);
+    margin-bottom: 18px;
+  }
+</style>
+</head>
+<body>
+<header class="hero-header">
+  <div class="hero-inner">
+    <div class="hero-top-row">
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <span id="centerName">화성교통안전체험교육센터</span>
+      </div>
+    </div>
+    <h1 class="hero-title" id="surveyTitle">설문을 불러오는 중...</h1>
+    <p class="hero-subtitle" id="surveyDesc">잠시만 기다려 주세요.</p>
+  </div>
+</header>
+
+<div class="stepper-bar" id="stepperBar">
+  <div class="stepper-inner">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+</div>
+
+<main class="container">
+  <div class="demo-banner" id="demoBanner">
+    <strong>[담당자 안내]</strong> 아직 <code>config.js</code>에 구글 시트 웹 앱 URL이 연결되지 않았거나 미리보기 모드입니다.
+  </div>
+
+  <div id="emptyState" class="empty-state" style="display:none;">
+    <h2>설문을 찾을 수 없습니다</h2>
+    <p id="emptyMsg">요청하신 설문 주소가 올바르지 않거나 삭제되었습니다.</p>
+    <a href="../" class="secondary-btn">메인 화면으로 돌아가기</a>
+  </div>
+
+  <div id="surveyForm" style="display:none;">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-eyebrow">기본 정보</div>
+        <h2 class="card-title">교육 입교 일자</h2>
+      </div>
+      <div class="question">
+        <label class="q-label" for="eduDate">교육 일자<span class="required">*</span></label>
+        <input type="date" id="eduDate">
+        <div class="error-msg" id="err-eduDate">교육 일자를 선택해 주세요</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-eyebrow">설문 문항</div>
+        <h2 class="card-title" id="questionsHeading">설문 응답</h2>
+        <p class="card-desc">필수 항목(*)을 모두 응답한 뒤 맨 아래 제출 버튼을 눌러주세요.</p>
+      </div>
+      <div id="questionsContainer"></div>
+    </div>
+
+    <div class="step-actions">
+      <button type="button" class="submit-btn" id="submitBtn">설문 제출 완료</button>
+    </div>
+    <div class="status-box" id="statusBox"></div>
+    <div style="text-align:center;">
+      <a class="back-link" href="../">← 과정 선택 화면으로</a>
+    </div>
+  </div>
+
+  <div class="complete-screen" id="completeScreen">
+    <div class="complete-icon">✓</div>
+    <h2>설문이 정상 제출되었습니다</h2>
+    <p>화성교통안전체험교육센터 설문에 참여해 주셔서 감사합니다.<br>소중한 의견은 교육 품질 향상에 적극 반영하겠습니다.</p>
+    <div class="complete-meta" id="completeMeta"></div>
+    <button type="button" class="secondary-btn" onclick="window.location.reload()">새 설문 작성하기</button>
+  </div>
+</main>
+
+<script src="../config.js"></script>
+<script>
+(function () {
+  var config = window.SURVEY_CONFIG || {};
+  var sheetUrl = config.SHEET_URL || '';
+  if (config.CENTER_NAME) {
+    document.getElementById('centerName').textContent = config.CENTER_NAME;
+  }
+
+  var params = new URLSearchParams(window.location.search);
+  var surveyId = params.get('id');
+  var isPreview = params.get('preview') === '1';
+  var activeSurvey = null;
+  var answerMap = {};
+  var submissionId = null;
+
+  var SCALE5_LABELS = ['매우\n불만족', '불만족', '보통', '만족', '매우\n만족'];
+
+  function isConfigured(url) {
+    return (
+      typeof url === 'string' &&
+      url.indexOf('https://script.google.com/macros/s/') === 0 &&
+      url.indexOf('YOUR_GOOGLE_APPS_SCRIPT') === -1
+    );
+  }
+
+  function formatToday() {
+    var t = new Date();
+    return (
+      t.getFullYear() +
+      '-' +
+      String(t.getMonth() + 1).padStart(2, '0') +
+      '-' +
+      String(t.getDate()).padStart(2, '0')
+    );
+  }
+
+  function getLevelInfo(val) {
+    if (val <= 3) return { cls: 'low', color: '#d64545', label: val + '점 · 불만족' };
+    if (val <= 6) return { cls: 'mid', color: '#d97706', label: val + '점 · 보통' };
+    if (val <= 8) return { cls: 'high', color: '#0f4c5c', label: val + '점 · 만족' };
+    return { cls: 'high', color: '#0f4c5c', label: val + '점 · 매우 만족' };
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showEmpty(msg) {
+    document.getElementById('surveyTitle').textContent = '설문 안내';
+    document.getElementById('surveyDesc').textContent = '';
+    document.getElementById('emptyMsg').textContent = msg;
+    document.getElementById('emptyState').style.display = 'block';
+  }
+
+  function loadSurvey() {
+    if (isPreview) {
+      try {
+        var raw = sessionStorage.getItem('hs_preview_survey');
+        if (raw) {
+          activeSurvey = JSON.parse(raw);
+          document.getElementById('demoBanner').classList.add('show');
+          document.getElementById('demoBanner').innerHTML =
+            '<strong>[미리보기 모드]</strong> 관리자 도구에서 방금 만든 설문을 미리 보고 있습니다. 실제 제출 시에는 구글 시트에 저장되지 않습니다.';
+          renderSurvey(activeSurvey);
+          return;
+        }
+      } catch (e) {}
+      showEmpty('미리보기 데이터가 없습니다. 관리자 도구에서 다시 미리보기를 눌러주세요.');
+      return;
+    }
+
+    if (!surveyId) {
+      showEmpty('설문 ID가 지정되지 않았습니다.');
+      return;
+    }
+
+    fetch('../surveys.json?v=' + Date.now())
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        var list = (data && data.surveys) || [];
+        var found = list.filter(function (s) { return s.id === surveyId; })[0];
+        if (!found) {
+          showEmpty('등록된 설문 목록에서 해당 설문(' + surveyId + ')을 찾을 수 없습니다.');
+          return;
+        }
+        activeSurvey = found;
+        if (!isConfigured(sheetUrl)) {
+          document.getElementById('demoBanner').classList.add('show');
+        }
+        renderSurvey(activeSurvey);
+      })
+      .catch(function () {
+        showEmpty('설문 설정 파일(surveys.json)을 불러오지 못했습니다. GitHub Pages 환경에서 접속해 주세요.');
+      });
+  }
+
+  function renderSurvey(survey) {
+    document.title = survey.title + ' - 화성교통안전체험교육센터';
+    document.getElementById('surveyTitle').textContent = survey.title;
+    document.getElementById('surveyDesc').textContent =
+      survey.description || '각 문항에 응답한 뒤 설문 제출 완료 버튼을 눌러주세요.';
+    document.getElementById('eduDate').value = formatToday();
+    document.getElementById('surveyForm').style.display = 'block';
+
+    var container = document.getElementById('questionsContainer');
+    container.innerHTML = '';
+
+    (survey.questions || []).forEach(function (q, idx) {
+      var wrap = document.createElement('div');
+      wrap.className = q.type === 'slider10' ? 'rating-card' : 'question';
+      wrap.id = 'qwrap_' + idx;
+      var reqMark = q.required !== false ? '<span class="required">*</span>' : '';
+
+      if (q.type === 'slider10') {
+        var ticks = '';
+        for (var s = 0; s <= 10; s++) {
+          ticks += '<button type="button" class="tick-btn" data-qidx="' + idx + '" data-val="' + s + '">' + s + '</button>';
+        }
+        wrap.innerHTML =
+          '<div class="rating-top">' +
+          '<div class="rating-q"><span class="rating-q-num">' + (idx + 1) + '.</span>' + escapeHtml(q.label) + reqMark + '</div>' +
+          '<div class="rating-status-row">' +
+          '<span class="rating-hint" id="qhint_' + idx + '">슬라이더를 밀거나 숫자를 눌러주세요</span>' +
+          '<span class="score-pill" id="qpill_' + idx + '">미선택</span>' +
+          '</div></div>' +
+          '<div class="slider-wrap"><input type="range" class="score-slider" id="qsl_' + idx + '" min="0" max="10" step="1" value="5" data-qidx="' + idx + '"></div>' +
+          '<div class="slider-ticks">' + ticks + '</div>' +
+          '<div class="score-scale-labels"><span class="low">◀ 0 매우 불만족</span><span>5 보통</span><span class="high">10 매우 만족 ▶</span></div>' +
+          '<div class="error-msg" id="qerr_' + idx + '">점수를 선택해 주세요</div>';
+      } else if (q.type === 'scale5') {
+        var s5Btns = '';
+        for (var k = 1; k <= 5; k++) {
+          s5Btns +=
+            '<button type="button" class="scale5-btn" data-qidx="' + idx + '" data-val="' + k + '">' +
+            '<span class="scale5-num">' + k + '</span>' +
+            '<span class="scale5-txt">' + SCALE5_LABELS[k - 1].replace('\n', '<br>') + '</span>' +
+            '</button>';
+        }
+        wrap.innerHTML =
+          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<div class="scale5-row">' + s5Btns + '</div>' +
+          '<div class="error-msg" id="qerr_' + idx + '">항목을 선택해 주세요</div>';
+      } else if (q.type === 'radio') {
+        var opts = Array.isArray(q.options) && q.options.length > 0 ? q.options : ['예', '아니오'];
+        var tiles = opts.map(function (opt) {
+          return (
+            '<label class="choice-tile">' +
+            '<input type="radio" name="cq_' + idx + '" value="' + escapeHtml(opt) + '" data-qidx="' + idx + '">' +
+            '<span class="choice-check">✓</span>' +
+            '<span class="choice-text">' + escapeHtml(opt) + '</span>' +
+            '</label>'
+          );
+        }).join('');
+        wrap.innerHTML =
+          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<div class="choice-list">' + tiles + '</div>' +
+          '<div class="error-msg" id="qerr_' + idx + '">항목을 선택해 주세요</div>';
+      } else if (q.type === 'textarea') {
+        wrap.innerHTML =
+          '<label class="q-label" for="qin_' + idx + '">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<textarea id="qin_' + idx + '" data-qidx="' + idx + '" placeholder="의견을 작성해 주세요"></textarea>' +
+          '<div class="error-msg" id="qerr_' + idx + '">내용을 입력해 주세요</div>';
+      } else if (q.type === 'number' || q.type === 'date' || q.type === 'text') {
+        var inputMode = q.type === 'number' ? ' inputmode="numeric"' : '';
+        wrap.innerHTML =
+          '<label class="q-label" for="qin_' + idx + '">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<input type="' + q.type + '" id="qin_' + idx + '" data-qidx="' + idx + '"' + inputMode + ' placeholder="내용을 입력해 주세요">' +
+          '<div class="error-msg" id="qerr_' + idx + '">내용을 입력해 주세요</div>';
+      }
+
+      container.appendChild(wrap);
+    });
+
+    bindEvents();
+    updateProgress();
+  }
+
+  function setSliderValue(idx, val) {
+    val = Math.min(10, Math.max(0, val));
+    answerMap[idx] = String(val);
+    var wrap = document.getElementById('qwrap_' + idx);
+    var sl = document.getElementById('qsl_' + idx);
+    var pill = document.getElementById('qpill_' + idx);
+    var hint = document.getElementById('qhint_' + idx);
+    var info = getLevelInfo(val);
+    var pct = val * 10;
+
+    wrap.classList.add('answered');
+    wrap.classList.remove('has-error');
+    document.getElementById('qerr_' + idx).classList.remove('show');
+
+    sl.value = val;
+    sl.style.setProperty('--thumb-color', info.color);
+    sl.style.background =
+      'linear-gradient(to right, ' + info.color + ' 0%, ' + info.color + ' ' + pct + '%, #dce4e6 ' + pct + '%, #dce4e6 100%)';
+    hint.textContent = '선택 완료';
+    hint.style.color = info.color;
+    pill.className = 'score-pill ' + info.cls;
+    pill.textContent = info.label;
+
+    wrap.querySelectorAll('.tick-btn').forEach(function (b) {
+      var isSel = parseInt(b.dataset.val, 10) === val;
+      b.className = 'tick-btn' + (isSel ? ' active ' + info.cls : '');
+    });
+    updateProgress();
+  }
+
+  function bindEvents() {
+    var container = document.getElementById('questionsContainer');
+
+    container.addEventListener('input', function (e) {
+      if (e.target.classList.contains('score-slider')) {
+        setSliderValue(parseInt(e.target.dataset.qidx, 10), parseInt(e.target.value, 10));
+      } else if (e.target.dataset.qidx !== undefined) {
+        var idx = parseInt(e.target.dataset.qidx, 10);
+        answerMap[idx] = e.target.value.trim();
+        document.getElementById('qerr_' + idx).classList.remove('show');
+        updateProgress();
+      }
+    });
+
+    container.addEventListener('change', function (e) {
+      if (e.target.classList.contains('score-slider')) {
+        setSliderValue(parseInt(e.target.dataset.qidx, 10), parseInt(e.target.value, 10));
+      } else if (e.target.type === 'radio') {
+        var idx = parseInt(e.target.dataset.qidx, 10);
+        answerMap[idx] = e.target.value;
+        document.querySelectorAll('input[name="' + e.target.name + '"]').forEach(function (r) {
+          r.closest('.choice-tile').classList.toggle('checked', r.checked);
+        });
+        document.getElementById('qerr_' + idx).classList.remove('show');
+        updateProgress();
+      }
+    });
+
+    container.addEventListener('click', function (e) {
+      var tick = e.target.closest('.tick-btn');
+      if (tick) {
+        setSliderValue(parseInt(tick.dataset.qidx, 10), parseInt(tick.dataset.val, 10));
+        return;
+      }
+      if (e.target.classList.contains('score-slider')) {
+        setSliderValue(parseInt(e.target.dataset.qidx, 10), parseInt(e.target.value, 10));
+        return;
+      }
+      var s5 = e.target.closest('.scale5-btn');
+      if (s5) {
+        var idx = parseInt(s5.dataset.qidx, 10);
+        var val = s5.dataset.val;
+        answerMap[idx] = val;
+        document.getElementById('qwrap_' + idx).querySelectorAll('.scale5-btn').forEach(function (b) {
+          b.classList.toggle('selected', b.dataset.val === val);
+        });
+        document.getElementById('qerr_' + idx).classList.remove('show');
+        updateProgress();
+      }
+    });
+  }
+
+  function updateProgress() {
+    if (!activeSurvey) return;
+    var qs = activeSurvey.questions || [];
+    var reqQs = qs.filter(function (q) { return q.required !== false; });
+    var total = reqQs.length + 1;
+    var done = document.getElementById('eduDate').value ? 1 : 0;
+    qs.forEach(function (q, idx) {
+      if (q.required !== false && answerMap[idx] !== undefined && answerMap[idx] !== '') {
+        done++;
+      }
+    });
+    document.getElementById('progressFill').style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
+  }
+
+  document.getElementById('submitBtn').addEventListener('click', function () {
+    var statusBox = document.getElementById('statusBox');
+    statusBox.className = 'status-box';
+    statusBox.style.display = 'none';
+
+    var hasErr = false;
+    var firstEl = null;
+
+    if (!document.getElementById('eduDate').value) {
+      document.getElementById('err-eduDate').classList.add('show');
+      firstEl = document.getElementById('eduDate');
+      hasErr = true;
+    }
+
+    var qs = (activeSurvey && activeSurvey.questions) || [];
+    qs.forEach(function (q, idx) {
+      if (q.required !== false && (answerMap[idx] === undefined || answerMap[idx] === '')) {
+        document.getElementById('qerr_' + idx).classList.add('show');
+        var w = document.getElementById('qwrap_' + idx);
+        if (q.type === 'slider10') w.classList.add('has-error');
+        if (!firstEl) firstEl = w;
+        hasErr = true;
+      }
+    });
+
+    if (hasErr) {
+      statusBox.className = 'status-box error';
+      statusBox.style.display = 'block';
+      statusBox.textContent = '❌ 입력하지 않은 필수 문항이 있습니다. 확인해 주세요.';
+      if (firstEl) firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!submissionId) {
+      submissionId = 'HSC-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+    }
+
+    var answers = qs.map(function (q, idx) {
+      return {
+        label: q.label,
+        type: q.type,
+        value: answerMap[idx] !== undefined ? String(answerMap[idx]) : ''
+      };
+    });
+
+    var payload = {
+      submissionId: submissionId,
+      surveyType: 'custom',
+      customSurveyId: activeSurvey.id,
+      courseName: activeSurvey.title,
+      eduDate: document.getElementById('eduDate').value,
+      answers: answers
+    };
+
+    if (isPreview || !isConfigured(sheetUrl)) {
+      finish(payload, { isDemo: true });
+      return;
+    }
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = '구글 시트로 전송 중...';
+    statusBox.style.display = 'block';
+    statusBox.textContent = '⏳ 응답을 저장하고 있습니다...';
+
+    fetch(sheetUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.ok) {
+          finish(payload, { verified: true, sheet: data.sheet, row: data.row });
+        } else {
+          throw new Error((data && data.error) || '저장 오류');
+        }
+      })
+      .catch(function () {
+        if (!navigator.onLine) {
+          btn.disabled = false;
+          btn.textContent = '다시 제출하기';
+          statusBox.className = 'status-box error';
+          statusBox.textContent = '❌ 인터넷 연결을 확인한 뒤 다시 제출해 주세요.';
+          return;
+        }
+        fetch(sheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        })
+          .then(function () { finish(payload, { verified: false }); })
+          .catch(function () {
+            btn.disabled = false;
+            btn.textContent = '다시 제출하기';
+            statusBox.className = 'status-box error';
+            statusBox.textContent = '❌ 전송 중 오류가 발생했습니다. 다시 시도해 주세요.';
+          });
+      });
+  });
+
+  function finish(payload, info) {
+    document.getElementById('surveyForm').style.display = 'none';
+    document.getElementById('stepperBar').style.display = 'none';
+    document.getElementById('completeScreen').classList.add('show');
+    var badge = info.isDemo
+      ? '⚠️ 미리보기 / 테스트 모드 (시트 미저장)'
+      : info.verified && info.sheet
+      ? '✅ 구글 시트 저장 확인 (' + info.sheet + ' #' + info.row + '행)'
+      : '✅ 설문 응답 전송 완료';
+    document.getElementById('completeMeta').innerHTML =
+      '<strong>' + badge + '</strong><br>' +
+      escapeHtml(payload.courseName) + ' · ' + payload.eduDate + '<br>' +
+      '제출시각 ' + new Date().toLocaleString('ko-KR');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  loadSurvey();
+})();
+</script>
+</body>
+</html>

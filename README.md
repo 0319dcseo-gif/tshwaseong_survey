@@ -127,3 +127,25 @@ window.SURVEY_CONFIG = {
 - **엑셀 파일로 내려받기**: 구글 스프레드시트 상단 **[파일] → [다운로드] → [Microsoft Excel (.xlsx)]**를 누르면 서식과 대시보드 그대로 엑셀 파일로 저장됩니다.
 - **비밀번호나 URL 수정**: GitHub 저장소에서 `config.js` 클릭 → 오른쪽 위 **연필 아이콘(Edit)** 클릭 → 수정 후 **`Commit changes`**를 누르면 1분 내에 사이트에 반영됩니다.
 - **`Code.gs` 수정 시 주의**: Apps Script에서 코드를 수정한 뒤에는 저장만 하면 안 되고, 우측 상단 **[배포] → [배포 관리] → 연필(수정) → 버전: 새 버전 → [배포]**를 눌러야 기존 URL 그대로 새 코드가 반영됩니다.
+
+---
+
+## 5단계. AI 토큰 없이 PDF로 새 설문 추가 & GitHub 바로 반영하기
+
+관리자 도구(상단 🔒 자물쇠 → 비밀번호 입력)의 **[새 설문 추가]** 기능을 쓰면 AI 토큰을 전혀 쓰지 않고 새 설문을 계속 늘릴 수 있습니다.
+
+### ① PDF 업로드 또는 직접 문항 추가
+1. 한글(HWP)·워드에서 **[PDF로 저장]**한 텍스트 PDF 설문지를 업로드하면 브라우저 내 `PDF.js`가 제목·문항·객관식 보기를 자동 추출합니다.
+   - *참고*: 스캐너로 찍은 **이미지(사진) PDF**는 텍스트 레이어가 없어 자동 추출이 안 되므로, 원본 문서를 PDF로 다시 저장하거나 `[+ 문항 직접 추가]` 버튼으로 바로 작성해 주세요.
+2. 문항 유형(`0~10점 슬라이더`, `5점 척도`, `객관식`, `주관식` 등)을 확인·수정한 뒤 **`[👁️ 설문 미리보기]`**로 모바일 화면을 확인하고 **`[✓ 아래 등록 목록에 추가]`**를 누릅니다.
+
+### ② GitHub에 바로 반영하는 2가지 방법
+- **방법 1 (토큰 없이 수동 업로드)**: **`[💾 surveys.json 파일 다운로드]`** 클릭 → GitHub 저장소 메인에서 `Add file → Upload files`로 `surveys.json` 파일 1개만 덮어쓰기!
+- **방법 2 (웹에서 원클릭 자동 반영 - GitHub Token 최초 1회 발급)**:
+  1. GitHub 로그인 → 오른쪽 위 프로필 사진 → **[Settings]** → 왼쪽 맨 아래 **[Developer settings]**
+  2. **[Personal access tokens] → [Fine-grained tokens] → [Generate new token]** 클릭
+  3. **Repository access**에서 **`Only select repositories`** 선택 → `hwaseong-survey` 저장소 1개만 지정
+  4. **Permissions → Repository permissions → Contents**를 **`Read and write`**로 변경 → 맨 아래 **[Generate token]** 클릭 후 `github_pat_...` 복사
+  5. 관리자 도구(`qr.html`)의 **GitHub Personal Access Token** 칸에 붙여넣고 **`[🚀 GitHub에 바로 저장 · 배포하기]`** 클릭!
+  > ⚠️ **보안 주의**: 발급한 GitHub Token은 절대 `config.js` 등 코드 파일에 적지 말고, 관리자 도구 화면의 입력 칸(내 PC 브라우저 `localStorage`)에만 사용하세요.
+
