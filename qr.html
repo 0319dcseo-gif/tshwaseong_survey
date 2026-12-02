@@ -484,7 +484,7 @@
     <div class="admin-tabs-inner">
       <button type="button" class="admin-tab-btn active" data-tab="sheet">📊 시트 연동·점검</button>
       <button type="button" class="admin-tab-btn" data-tab="qr">🖨️ QR 포스터 생성</button>
-      <button type="button" class="admin-tab-btn" data-tab="pdf">📄 PDF 설문·GitHub</button>
+      <button type="button" class="admin-tab-btn" data-tab="pdf">📝 설문 추가·삭제·GitHub</button>
     </div>
   </nav>
 
@@ -594,36 +594,13 @@
       </section>
     </div>
 
-    <!-- ==================== TAB 3: PDF 설문 자동 인식 + GitHub 반영 ==================== -->
+    <!-- ==================== TAB 3: 설문 추가 · 삭제 · GitHub 바로 반영 ==================== -->
     <div class="admin-tab-panel" id="tabPanelPdf">
       <section class="card no-print">
         <div class="card-head">
-          <div class="card-eyebrow">STEP 1 · PDF AUTO PARSE (AI 토큰 0원)</div>
-          <h2 class="card-title">PDF 설문지 업로드 및 문항 자동 인식</h2>
-          <p class="card-desc">한글(HWP)·워드에서 [PDF로 저장]한 파일을 올리면 브라우저에서 무료로 문항을 자동 추출합니다.</p>
-        </div>
-
-        <div class="pdf-drop-box">
-          <div style="font-size:14.5px;font-weight:800;color:var(--brand-dark);">📄 설문지 PDF 파일 선택</div>
-          <div class="url-hint" style="margin-top:4px;">제목, 번호 문항, 객관식 보기(①②③④), 주관식 문항을 자동 분류합니다.</div>
-          <input type="file" id="pdfFileInput" accept="application/pdf,.pdf">
-        </div>
-
-        <div class="diag-result" id="pdfParseStatus">
-          PDF 파일을 올리거나, PDF 없이도 아래에서 문항을 직접 추가해 새 설문을 만들 수 있습니다.
-        </div>
-
-        <details class="raw-text-box" id="pdfRawDetails" style="display:none;">
-          <summary style="cursor:pointer;font-weight:700;color:var(--brand);">추출된 PDF 원본 텍스트 보기 (필요 시 복사 참고용)</summary>
-          <pre id="pdfRawText"></pre>
-        </details>
-      </section>
-
-      <section class="card no-print">
-        <div class="card-head">
-          <div class="card-eyebrow">STEP 2 · SURVEY BUILDER</div>
-          <h2 class="card-title">설문 제목 · 문항 편집 및 미리보기</h2>
-          <p class="card-desc">추출된 문항을 확인·수정하거나 새 문항을 추가한 뒤 등록 목록에 넣어주세요.</p>
+          <div class="card-eyebrow">STEP 1 · SURVEY BUILDER</div>
+          <h2 class="card-title">새 설문 만들기 (문항 추가 · 미리보기)</h2>
+          <p class="card-desc">글 입력, 가로 배치 객관식(단일/중복선택), 0~10 슬라이더, 5점 척도 등을 자유롭게 조합해 설문을 만듭니다.</p>
         </div>
 
         <div class="question">
@@ -645,7 +622,7 @@
           <label class="q-label">설문 문항 목록</label>
           <div id="builderQuestionsList"></div>
           <div class="btn-row">
-            <button type="button" class="btn-outline" id="addQuestionBtn">+ 문항 직접 추가</button>
+            <button type="button" class="btn-outline" id="addQuestionBtn">+ 문항 추가</button>
             <button type="button" class="btn-outline" id="previewSurveyBtn">👁️ 설문 미리보기</button>
             <button type="button" class="btn-solid" id="addToListBtn">✓ 아래 등록 목록에 추가</button>
           </div>
@@ -654,13 +631,18 @@
 
       <section class="card no-print">
         <div class="card-head">
-          <div class="card-eyebrow">STEP 3 · GITHUB AUTO DEPLOY</div>
-          <h2 class="card-title">등록 목록 관리 및 GitHub 바로 반영</h2>
-          <p class="card-desc">저장하면 <code>surveys.json</code>이 업데이트되어 메인 화면·QR 포스터·구글 시트에 자동 연동됩니다.</p>
+          <div class="card-eyebrow">STEP 2 · MANAGE &amp; DELETE SURVEYS</div>
+          <h2 class="card-title">기존 설문 삭제 · 숨김 및 GitHub 바로 반영</h2>
+          <p class="card-desc">진행하지 않거나 잘못 만든 설문을 삭제/숨김 처리하고 GitHub에 바로 반영하면 메인 화면과 QR 목록에서 즉시 사라집니다.</p>
         </div>
 
         <div class="question">
-          <label class="q-label">현재 등록된 추가 설문 목록 (<code>surveys.json</code>)</label>
+          <label class="q-label">기본 설문 3종 표시 / 숨김(삭제) 관리</label>
+          <div id="builtinSurveysList"></div>
+        </div>
+
+        <div class="question">
+          <label class="q-label">추가한 설문 목록 관리 (수정 · 삭제)</label>
           <div id="savedSurveysList"></div>
         </div>
 
@@ -677,7 +659,7 @@
 
         <div class="question">
           <label class="q-label" for="ghToken" style="font-size:13.5px;">GitHub Personal Access Token (내 PC 브라우저에만 저장, 코드에 미포함)</label>
-          <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
+          <input type="password" id="ghToken" placeholder="github_pat_... 또는 ghp_..." autocomplete="off">
           <label class="bq-req-label" style="margin-top:8px;">
             <input type="checkbox" id="ghRemember"> 이 PC 브라우저에 토큰 기억하기
           </label>
@@ -690,17 +672,14 @@
         </div>
 
         <div class="diag-result" id="ghPublishStatus">
-          설문을 목록에 추가한 뒤 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 누르거나, 토큰 없이 <strong>[💾 surveys.json 다운로드]</strong> 후 GitHub에 업로드하세요.
+          설문을 추가·삭제한 뒤 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 누르면 실제 사이트에 자동 반영됩니다.
         </div>
 
         <details class="token-guide">
-          <summary style="cursor:pointer;font-weight:800;color:var(--brand);">🔑 GitHub Token 발급 방법 (최초 1회, 1분 소요)</summary>
+          <summary style="cursor:pointer;font-weight:800;color:var(--brand);">🔑 GitHub Token 만료 기간(7일 → 1년 또는 만료 없음) 설정 방법</summary>
           <ol>
-            <li>GitHub 로그인 → 오른쪽 위 프로필 클릭 → <strong>Settings</strong> → 왼쪽 맨 아래 <strong>Developer settings</strong></li>
-            <li><strong>Personal access tokens → Fine-grained tokens → Generate new token</strong> 클릭</li>
-            <li><strong>Repository access</strong>에서 <strong>Only select repositories</strong> 선택 → 내 설문 저장소 1개만 체크</li>
-            <li><strong>Permissions → Repository permissions → Contents</strong>를 <strong>Read and write</strong>로 변경</li>
-            <li>맨 아래 <strong>Generate token</strong> 클릭 후 나오는 <code>github_pat_...</code> 문자열을 위 칸에 붙여넣기</li>
+            <li><strong>방법 A (가장 안전 · 최대 1년 유지)</strong>: GitHub → Settings → Developer settings → <strong>Fine-grained tokens</strong> → <strong>Expiration</strong>을 <strong>Custom (최대 366일)</strong>로 설정 → <code>tshwaseong_survey</code> 1개만 선택 → <strong>Contents: Read and write</strong></li>
+            <li><strong>방법 B (화성센터 전용 계정 추천 · 영구 만료 없음)</strong>: GitHub → Settings → Developer settings → <strong>Tokens (classic)</strong> → <strong>Generate new token (classic)</strong> → <strong>Expiration: No expiration (만료 없음)</strong> → <code>public_repo</code> 체크 후 발급</li>
           </ol>
         </details>
       </section>

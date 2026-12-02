@@ -1,12 +1,16 @@
 /**
- * 화성센터 관리자 도구 - PDF 설문 자동 인식 · 시각적 설문 빌더 · GitHub API 직접 저장 모듈
- * (외부 AI 토큰 0원 / 브라우저 내 무료 PDF.js + 한국어 규칙 파서 + GitHub REST API)
+ * 화성센터 관리자 도구 - 설문 추가 · 삭제 · GitHub 바로 반영 모듈
+ * - 글 입력(한 줄/긴 의견), 가로 배치 객관식(단일/중복선택), 0~10 슬라이더, 5점 척도, 숫자, 날짜 지원
+ * - 기본 설문 3종 숨김(삭제)/복원 및 추가 설문 수정/삭제 → GitHub Contents API로 즉시 반영
  */
 (function () {
   'use strict';
 
-  var PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
-  var PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  var BUILTIN_SURVEYS = [
+    { key: 'taxi', title: '개인택시 양수교육 설문', badge: '택시 양수 (기본)' },
+    { key: 'bus', title: '버스양성과정 설문', badge: '버스 양성 (기본)' },
+    { key: 'general', title: '일반과정 설문', badge: '일반·법정 (기본)' }
+  ];
 
   function esc(s) {
     return String(s || '')
@@ -34,219 +38,18 @@
     return new TextDecoder().decode(bytes);
   }
 
-  function loadPdfJs() {
-    return new Promise(function (resolve, reject) {
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-        resolve(window.pdfjsLib);
-        return;
-      }
-      var s = document.createElement('script');
-      s.src = PDFJS_CDN;
-      s.onload = function () {
-        if (window.pdfjsLib) {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-          resolve(window.pdfjsLib);
-        } else {
-          reject(new Error('PDF.js 로드 실패'));
-        }
-      };
-      s.onerror = function () {
-        reject(new Error('PDF 분석 라이브러리(CDN)를 불러올 수 없습니다. 인터넷 연결을 확인해 주세요.'));
-      };
-      document.head.appendChild(s);
-    });
-  }
-
-  // PDF에서 Y좌표 기준으로 줄 단위 텍스트 추출
-  function extractLinesFromPdf(file) {
-    return loadPdfJs().then(function (pdfjsLib) {
-      return new Promise(function (resolve, reject) {
-        var reader = new FileReader();
-        reader.onload = function () {
-          var task = pdfjsLib.getDocument({ data: new Uint8Array(reader.result) });
-          task.promise
-            .then(function (pdf) {
-              var pagePromises = [];
-              for (var p = 1; p <= pdf.numPages; p++) {
-                pagePromises.push(
-                  pdf.getPage(p).then(function (page) {
-                    return page.getTextContent().then(function (tc) {
-                      var rows = [];
-                      tc.items.forEach(function (item) {
-                        var str = (item.str || '').trim();
-                        if (!str) return;
-                        var y = Math.round(item.transform[5] / 4) * 4;
-                        var x = item.transform[4];
-                        var row = null;
-                        for (var r = 0; r < rows.length; r++) {
-                          if (Math.abs(rows[r].y - y) <= 5) {
-                            row = rows[r];
-                            break;
-                          }
-                        }
-                        if (!row) {
-                          row = { y: y, items: [] };
-                          rows.push(row);
-                        }
-                        row.items.push({ x: x, str: str });
-                      });
-                      rows.sort(function (a, b) {
-                        return b.y - a.y;
-                      });
-                      return rows.map(function (r) {
-                        r.items.sort(function (a, b) {
-                          return a.x - b.x;
-                        });
-                        return r.items.map(function (it) { return it.str; }).join(' ').replace(/\s+/g, ' ').trim();
-                      });
-                    });
-                  })
-                );
-              }
-              return Promise.all(pagePromises);
-            })
-            .then(function (pages) {
-              var allLines = [];
-              pages.forEach(function (lines) {
-                lines.forEach(function (line) {
-                  if (line) allLines.push(line);
-                });
-              });
-              resolve(allLines);
-            })
-            .catch(reject);
-        };
-        reader.onerror = function () {
-          reject(new Error('PDF 파일을 읽을 수 없습니다.'));
-        };
-        reader.readAsArrayBuffer(file);
-      });
-    });
-  }
-
-  // 한국어 설문지 규칙 기반 자동 파서 (AI 토큰 0원)
-  function parseKoreanSurveyLines(lines, fileName) {
-    var title = '';
-    for (var t = 0; t < Math.min(8, lines.length); t++) {
-      if (/만족도|설문|조사|평가/.test(lines[t]) && lines[t].length <= 45) {
-        title = lines[t].replace(/^[\[\(【\s]+|[\]\)】\s]+$/g, '');
-        break;
-      }
-    }
-    if (!title) {
-      title = (fileName || '신규 설문조사').replace(/\.pdf$/i, '');
-    }
-
-    var questions = [];
-    var currentQ = null;
-    var qStartRe = /^(?:Q\s*\d+|문\s*\d+|\d{1,2})\s*[\.\)]\s+(.+)/i;
-    var circleChoiceRe = /[①②③④⑤⑥⑦⑧]\s*[^①②③④⑤⑥⑦⑧]+/g;
-    var boxChoiceRe = /[□☐○◯]\s*[^□☐○◯]+/g;
-
-    function pushCurrent() {
-      if (!currentQ) return;
-      var label = currentQ.label.replace(/\s+/g, ' ').trim();
-      if (label.length < 2) return;
-
-      var opts = currentQ.options
-        .map(function (o) { return o.replace(/^[①②③④⑤⑥⑦⑧□☐○◯\d\.\)\s]+/, '').trim(); })
-        .filter(function (o) { return o.length > 0; });
-
-      var type = 'slider10';
-      var isFiveScaleOpts =
-        opts.length === 5 &&
-        opts.some(function (o) { return /매우\s*(만족|그렇다|불만족|좋)/.test(o); });
-
-      if (isFiveScaleOpts) {
-        type = 'scale5';
-        opts = [];
-      } else if (opts.length >= 2) {
-        type = 'radio';
-      } else if (/의견|개선|불편|건의|바라는|자유롭게|기타\s*사항|서술|작성/.test(label)) {
-        type = 'textarea';
-      } else if (/연령|나이|경력/.test(label)) {
-        type = 'number';
-      } else if (/일자|날짜|생년월일/.test(label)) {
-        type = 'date';
-      } else if (/5점|매우\s*그렇다/.test(label)) {
-        type = 'scale5';
-      }
-
-      questions.push({
-        id: 'q' + (questions.length + 1),
-        type: type,
-        label: label,
-        required: type !== 'textarea',
-        options: opts
-      });
-    }
-
-    lines.forEach(function (line) {
-      // 척도 안내 헤더 줄 등은 건너뛰기
-      if (/^(매우\s*불만족|전혀\s*그렇지|구분\s+문항|번호\s+평가|페이지|Page\s*\d)/i.test(line)) {
-        return;
-      }
-
-      var m = line.match(qStartRe);
-      if (m) {
-        pushCurrent();
-        var body = m[1].trim();
-        var inlineChoices = body.match(circleChoiceRe);
-        if (inlineChoices && inlineChoices.length >= 2) {
-          var firstIdx = body.indexOf(inlineChoices[0]);
-          currentQ = {
-            label: body.slice(0, firstIdx).trim() || body,
-            options: inlineChoices
-          };
-        } else {
-          currentQ = { label: body, options: [] };
-        }
-        return;
-      }
-
-      if (currentQ) {
-        var cMatches = line.match(circleChoiceRe);
-        var bMatches = line.match(boxChoiceRe);
-        if (cMatches && cMatches.length >= 1) {
-          currentQ.options = currentQ.options.concat(cMatches);
-        } else if (bMatches && bMatches.length >= 2) {
-          currentQ.options = currentQ.options.concat(bMatches);
-        } else if (
-          currentQ.options.length === 0 &&
-          line.length <= 60 &&
-          !/^(Ⅰ|Ⅱ|Ⅲ|Ⅳ|\d+\s*\.\s*기초|\[)/.test(line)
-        ) {
-          // 줄바꿈으로 이어진 문항 텍스트 합치기
-          currentQ.label += ' ' + line;
-        }
-      }
-    });
-
-    pushCurrent();
-
-    return {
-      title: title,
-      badge: '추가 설문',
-      description: '교육에 참여해 주셔서 감사합니다. 각 문항에 응답해 주세요.',
-      questions: questions
-    };
-  }
-
   window.initHwaseongSurveyBuilder = function (hooks) {
     var onSurveysChanged = (hooks && hooks.onSurveysChanged) || function () {};
     var surveysList = [];
+    var hiddenBuiltins = [];
     var editingId = null;
     var draftQuestions = [];
 
-    var pdfInput = document.getElementById('pdfFileInput');
-    var pdfStatus = document.getElementById('pdfParseStatus');
-    var rawTextPre = document.getElementById('pdfRawText');
-    var rawDetails = document.getElementById('pdfRawDetails');
     var titleInput = document.getElementById('builderTitle');
     var badgeInput = document.getElementById('builderBadge');
     var descInput = document.getElementById('builderDesc');
     var qListEl = document.getElementById('builderQuestionsList');
+    var builtinListEl = document.getElementById('builtinSurveysList');
     var savedListEl = document.getElementById('savedSurveysList');
 
     var ghOwnerEl = document.getElementById('ghOwner');
@@ -255,7 +58,6 @@
     var ghRememberEl = document.getElementById('ghRemember');
     var ghStatusEl = document.getElementById('ghPublishStatus');
 
-    // GitHub Pages URL에서 owner/repo 자동 추정 + localStorage 복원
     function initGithubFields() {
       var savedOwner = localStorage.getItem('hs_gh_owner') || '';
       var savedRepo = localStorage.getItem('hs_gh_repo') || '';
@@ -287,20 +89,23 @@
       }
     }
 
-    // 기존 surveys.json 불러오기
     function loadExistingSurveys() {
       if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+        renderBuiltinList();
         renderSavedList();
         return;
       }
       fetch('./surveys.json?v=' + Date.now())
-        .then(function (r) { return r.ok ? r.json() : { surveys: [] }; })
+        .then(function (r) { return r.ok ? r.json() : { hiddenBuiltins: [], surveys: [] }; })
         .then(function (data) {
+          hiddenBuiltins = Array.isArray(data && data.hiddenBuiltins) ? data.hiddenBuiltins : [];
           surveysList = Array.isArray(data && data.surveys) ? data.surveys : [];
+          renderBuiltinList();
           renderSavedList();
           onSurveysChanged(surveysList);
         })
         .catch(function () {
+          renderBuiltinList();
           renderSavedList();
         });
     }
@@ -308,13 +113,13 @@
     function renderDraftQuestions() {
       if (draftQuestions.length === 0) {
         qListEl.innerHTML =
-          '<div class="builder-empty">아직 문항이 없습니다. 위에서 PDF를 업로드하거나 아래 <strong>+ 문항 직접 추가</strong> 버튼을 눌러주세요.</div>';
+          '<div class="builder-empty">아직 문항이 없습니다. 아래 <strong>+ 문항 추가</strong> 버튼을 눌러 원하는 유형(글 입력, 가로 객관식, 중복 선택, 슬라이더 등)으로 만들어 주세요.</div>';
         return;
       }
 
       qListEl.innerHTML = draftQuestions
         .map(function (q, i) {
-          var isRadio = q.type === 'radio';
+          var needsOpts = q.type === 'radio' || q.type === 'checkbox';
           var optsStr = (q.options || []).join(', ');
           return (
             '<div class="builder-q-item" data-qidx="' + i + '">' +
@@ -326,14 +131,15 @@
                   '<button type="button" class="mini-btn danger" data-act="del" data-qidx="' + i + '">삭제</button>' +
                 '</div>' +
               '</div>' +
-              '<input type="text" class="bq-label" data-qidx="' + i + '" value="' + esc(q.label) + '" placeholder="설문 문항 내용을 입력하세요">' +
+              '<input type="text" class="bq-label" data-qidx="' + i + '" value="' + esc(q.label) + '" placeholder="설문 문항 내용을 입력하세요 (예: 성별, 소속 회사명, 가장 유익했던 내용)">' +
               '<div class="builder-q-row">' +
                 '<select class="bq-type" data-qidx="' + i + '">' +
+                  '<option value="text"' + (q.type === 'text' ? ' selected' : '') + '>글 입력 (짧은 한 줄)</option>' +
+                  '<option value="textarea"' + (q.type === 'textarea' ? ' selected' : '') + '>글 입력 (긴 의견 · 서술형)</option>' +
+                  '<option value="radio"' + (q.type === 'radio' ? ' selected' : '') + '>객관식 (단일 선택 · 가로 배치)</option>' +
+                  '<option value="checkbox"' + (q.type === 'checkbox' ? ' selected' : '') + '>객관식 (중복 선택 가능 · 가로 배치)</option>' +
                   '<option value="slider10"' + (q.type === 'slider10' ? ' selected' : '') + '>0~10점 슬라이더</option>' +
                   '<option value="scale5"' + (q.type === 'scale5' ? ' selected' : '') + '>5점 척도 (매우불만족~매우만족)</option>' +
-                  '<option value="radio"' + (q.type === 'radio' ? ' selected' : '') + '>객관식 (단일선택)</option>' +
-                  '<option value="textarea"' + (q.type === 'textarea' ? ' selected' : '') + '>주관식 (긴 의견)</option>' +
-                  '<option value="text"' + (q.type === 'text' ? ' selected' : '') + '>단답형 텍스트</option>' +
                   '<option value="number"' + (q.type === 'number' ? ' selected' : '') + '>숫자 입력</option>' +
                   '<option value="date"' + (q.type === 'date' ? ' selected' : '') + '>날짜 선택</option>' +
                 '</select>' +
@@ -341,8 +147,8 @@
                   '<input type="checkbox" class="bq-req" data-qidx="' + i + '"' + (q.required !== false ? ' checked' : '') + '> 필수' +
                 '</label>' +
               '</div>' +
-              '<div class="bq-opts-wrap" style="display:' + (isRadio ? 'block' : 'none') + ';margin-top:8px;">' +
-                '<input type="text" class="bq-opts" data-qidx="' + i + '" value="' + esc(optsStr) + '" placeholder="객관식 보기를 쉼표(,)로 구분해 입력 (예: 매우만족, 만족, 보통)">' +
+              '<div class="bq-opts-wrap" style="display:' + (needsOpts ? 'block' : 'none') + ';margin-top:8px;">' +
+                '<input type="text" class="bq-opts" data-qidx="' + i + '" value="' + esc(optsStr) + '" placeholder="보기를 쉼표(,)로 구분해 입력 (예: 남자, 여자 또는 체험교육, 교수진, 시설)">' +
               '</div>' +
             '</div>'
           );
@@ -350,10 +156,30 @@
         .join('');
     }
 
+    function renderBuiltinList() {
+      if (!builtinListEl) return;
+      builtinListEl.innerHTML = BUILTIN_SURVEYS.map(function (b) {
+        var isHidden = hiddenBuiltins.indexOf(b.key) > -1;
+        return (
+          '<div class="saved-sv-row" style="' + (isHidden ? 'opacity:0.65;background:#fff5f5;border-color:#fecaca;' : '') + '">' +
+            '<div class="saved-sv-info">' +
+              '<strong>' + esc(b.title) + (isHidden ? ' <span style="color:#d64545;font-size:12px;">(메인에서 숨김됨)</span>' : '') + '</strong>' +
+              '<span>' + esc(b.badge) + '</span>' +
+            '</div>' +
+            '<div class="builder-q-btns">' +
+              (isHidden
+                ? '<button type="button" class="mini-btn" data-bact="show" data-bkey="' + b.key + '">다시 표시</button>'
+                : '<button type="button" class="mini-btn danger" data-bact="hide" data-bkey="' + b.key + '">메인에서 삭제(숨김)</button>') +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
     function renderSavedList() {
       if (surveysList.length === 0) {
         savedListEl.innerHTML =
-          '<div class="builder-empty">등록된 추가 설문이 없습니다. 새 설문을 만들어 추가하면 메인 화면과 QR 생성기에 자동 표시됩니다.</div>';
+          '<div class="builder-empty">등록된 추가 설문이 없습니다. 위에서 새 설문을 만들어 추가해 주세요.</div>';
         return;
       }
 
@@ -395,65 +221,92 @@
         description: descInput.value.trim() || '각 문항에 응답한 뒤 설문 제출 완료 버튼을 눌러주세요.',
         createdAt: today,
         questions: validQs.map(function (q, i) {
+          var needsOpts = q.type === 'radio' || q.type === 'checkbox';
           return {
             id: 'q' + (i + 1),
             type: q.type,
             label: q.label.trim(),
             required: q.required !== false,
-            options: q.type === 'radio' ? (q.options || []) : []
+            options: needsOpts ? (q.options || []) : []
           };
         })
       };
     }
 
-    // PDF 업로드 처리
-    pdfInput.addEventListener('change', function () {
-      var file = this.files && this.files[0];
-      if (!file) return;
-      pdfStatus.className = 'diag-result';
-      pdfStatus.textContent = '⏳ PDF 텍스트를 브라우저에서 직접 분석 중입니다... (AI 토큰 0원)';
+    function publishToGithub(commitMsg) {
+      var owner = ghOwnerEl.value.trim();
+      var repo = ghRepoEl.value.trim();
+      var token = ghTokenEl.value.trim();
+      if (!owner || !repo || !token) {
+        ghStatusEl.className = 'diag-result err';
+        ghStatusEl.textContent = '❌ GitHub 아이디, 저장소 이름, Personal Access Token을 모두 입력해 주세요.';
+        return;
+      }
+      saveGithubPrefs();
 
-      extractLinesFromPdf(file)
-        .then(function (lines) {
-          var fullText = lines.join('\n');
-          rawTextPre.textContent = fullText || '(추출된 텍스트 없음)';
-          rawDetails.style.display = 'block';
+      var apiUrl = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/contents/surveys.json';
+      var headers = {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
 
-          if (fullText.replace(/\s/g, '').length < 15) {
-            pdfStatus.className = 'diag-result err';
-            pdfStatus.innerHTML =
-              '⚠️ <strong>글자 정보가 없는 스캔(이미지) PDF입니다.</strong><br>' +
-              '한글(HWP) 또는 워드 원본 파일에서 <strong>[다른 이름으로 저장 → PDF]</strong>로 만든 텍스트 PDF를 올리시거나, 아래 <strong>+ 문항 직접 추가</strong> 버튼으로 바로 작성해 주세요.';
-            return;
+      ghStatusEl.className = 'diag-result';
+      ghStatusEl.textContent = '⏳ GitHub 저장소의 surveys.json을 업데이트하는 중입니다...';
+
+      fetch(apiUrl, { method: 'GET', headers: headers })
+        .then(function (r) {
+          if (r.status === 404) return null;
+          if (!r.ok) {
+            return r.json().then(function (e) {
+              throw new Error((e && e.message) || ('HTTP ' + r.status));
+            });
           }
-
-          var parsed = parseKoreanSurveyLines(lines, file.name);
-          editingId = null;
-          titleInput.value = parsed.title;
-          badgeInput.value = parsed.badge;
-          descInput.value = parsed.description;
-          draftQuestions = parsed.questions;
-          renderDraftQuestions();
-
-          if (parsed.questions.length > 0) {
-            pdfStatus.className = 'diag-result ok';
-            pdfStatus.innerHTML =
-              '✅ <strong>PDF 분석 완료!</strong> 제목 <code>' + esc(parsed.title) + '</code>과 문항 <strong>' + parsed.questions.length + '개</strong>를 자동 추출했습니다.<br>' +
-              '아래에서 문항 내용·유형을 확인/수정한 뒤 <strong>목록에 추가 → GitHub 저장</strong>을 눌러주세요.';
-          } else {
-            pdfStatus.className = 'diag-result err';
-            pdfStatus.innerHTML =
-              '⚠️ 텍스트는 추출되었으나 번호(1., 2. 등)가 붙은 문항을 자동으로 찾지 못했습니다.<br>' +
-              '아래 <strong>[추출된 원본 텍스트 보기]</strong>를 펼쳐 복사한 뒤 문항을 추가해 주세요.';
+          return r.json();
+        })
+        .then(function (existing) {
+          var payloadObj = {
+            hiddenBuiltins: hiddenBuiltins,
+            surveys: surveysList
+          };
+          var contentStr = JSON.stringify(payloadObj, null, 2) + '\n';
+          var body = {
+            message: commitMsg || ('Update surveys.json (' + surveysList.length + ' custom surveys)'),
+            content: utf8ToBase64(contentStr)
+          };
+          if (existing && existing.sha) {
+            body.sha = existing.sha;
           }
+          return fetch(apiUrl, {
+            method: 'PUT',
+            headers: headers,
+            body: JSON.stringify(body)
+          });
+        })
+        .then(function (r) {
+          return r.json().then(function (data) {
+            if (!r.ok) {
+              throw new Error((data && data.message) || ('HTTP ' + r.status));
+            }
+            return data;
+          });
+        })
+        .then(function () {
+          ghStatusEl.className = 'diag-result ok';
+          ghStatusEl.innerHTML =
+            '🚀 <strong>GitHub 반영 완료!</strong> (추가 설문 ' + surveysList.length + '개 / 숨김 기본설문 ' + hiddenBuiltins.length + '개)<br>' +
+            '약 1~2분 뒤 메인 화면(<code>index.html</code>)과 QR 포스터 생성기에 자동 반영됩니다.';
         })
         .catch(function (err) {
-          pdfStatus.className = 'diag-result err';
-          pdfStatus.textContent = '❌ PDF 분석 실패: ' + err.message;
+          ghStatusEl.className = 'diag-result err';
+          ghStatusEl.innerHTML =
+            '❌ GitHub 저장 실패: ' + esc(err.message) + '<br>' +
+            '• 토큰 만료 여부 또는 저장소 <strong>Contents: Read and write</strong>(또는 Classic <code>public_repo</code>) 권한을 확인해 주세요.<br>' +
+            '• 토큰 없이 반영하려면 옆의 <strong>[💾 surveys.json 다운로드]</strong> 후 GitHub에 업로드하시면 됩니다.';
         });
-    });
+    }
 
-    // 문항 편집 이벤트 위임
+    // 문항 편집 이벤트
     qListEl.addEventListener('input', function (e) {
       var idx = parseInt(e.target.dataset.qidx, 10);
       if (isNaN(idx) || !draftQuestions[idx]) return;
@@ -499,7 +352,7 @@
     document.getElementById('addQuestionBtn').addEventListener('click', function () {
       draftQuestions.push({
         id: 'q' + (draftQuestions.length + 1),
-        type: 'slider10',
+        type: 'text',
         label: '',
         required: true,
         options: []
@@ -540,16 +393,44 @@
 
       ghStatusEl.className = 'diag-result ok';
       ghStatusEl.innerHTML =
-        '✅ <strong>' + esc(obj.title) + '</strong> 설문이 임시 목록에 추가되었습니다.<br>' +
-        '실제 웹사이트에 반영하려면 아래 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong> 또는 <strong>[💾 surveys.json 다운로드]</strong>를 실행하세요.';
+        '✅ <strong>' + esc(obj.title) + '</strong> 설문이 목록에 반영되었습니다.<br>' +
+        '실제 사이트에 반영하려면 아래 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 눌러주세요.';
     });
 
+    // 기본 설문 숨김(삭제) / 다시 표시
+    if (builtinListEl) {
+      builtinListEl.addEventListener('click', function (e) {
+        var bact = e.target.dataset.bact;
+        var bkey = e.target.dataset.bkey;
+        if (!bact || !bkey) return;
+
+        if (bact === 'hide') {
+          if (hiddenBuiltins.indexOf(bkey) === -1) hiddenBuiltins.push(bkey);
+        } else if (bact === 'show') {
+          hiddenBuiltins = hiddenBuiltins.filter(function (k) { return k !== bkey; });
+        }
+        renderBuiltinList();
+
+        if (ghOwnerEl.value.trim() && ghRepoEl.value.trim() && ghTokenEl.value.trim()) {
+          if (confirm('변경한 기본 설문 표시 상태를 지금 바로 GitHub 사이트에 반영할까요?')) {
+            publishToGithub('Toggle built-in survey visibility: ' + bkey);
+            return;
+          }
+        }
+        ghStatusEl.className = 'diag-result';
+        ghStatusEl.innerHTML =
+          'ℹ️ 변경사항이 대기 중입니다. 아래 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 누르면 실제 메인 화면에 반영됩니다.';
+      });
+    }
+
+    // 추가 설문 수정 / 삭제 (토큰 있으면 즉시 GitHub 반영 옵션 제공)
     savedListEl.addEventListener('click', function (e) {
       var act = e.target.dataset.svact;
       if (!act) return;
       var idx = parseInt(e.target.dataset.svidx, 10);
       var sv = surveysList[idx];
       if (!sv) return;
+
       if (act === 'edit') {
         editingId = sv.id;
         titleInput.value = sv.title;
@@ -559,16 +440,26 @@
         renderDraftQuestions();
         titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else if (act === 'remove') {
-        if (!confirm('"' + sv.title + '" 설문을 목록에서 삭제할까요? (GitHub 저장 버튼을 눌러야 실제 반영됩니다)')) return;
+        if (!confirm('"' + sv.title + '" 설문을 삭제할까요?')) return;
         surveysList.splice(idx, 1);
         renderSavedList();
         onSurveysChanged(surveysList);
+
+        if (ghOwnerEl.value.trim() && ghRepoEl.value.trim() && ghTokenEl.value.trim()) {
+          if (confirm('삭제된 내용을 지금 바로 GitHub 사이트에 반영할까요?')) {
+            publishToGithub('Delete survey: ' + sv.title);
+            return;
+          }
+        }
+        ghStatusEl.className = 'diag-result';
+        ghStatusEl.innerHTML =
+          '🗑️ <strong>' + esc(sv.title) + '</strong> 설문이 목록에서 삭제되었습니다.<br>' +
+          '아래 <strong>[🚀 GitHub에 바로 저장 · 배포하기]</strong>를 누르면 실제 사이트에서도 사라집니다.';
       }
     });
 
-    // JSON 파일 다운로드 (GitHub 토큰 없이 수동 업로드용)
     document.getElementById('downloadJsonBtn').addEventListener('click', function () {
-      var jsonStr = JSON.stringify({ surveys: surveysList }, null, 2);
+      var jsonStr = JSON.stringify({ hiddenBuiltins: hiddenBuiltins, surveys: surveysList }, null, 2);
       var blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -580,77 +471,10 @@
         'GitHub 저장소 메인 화면 → <strong>Add file → Upload files</strong>에서 이 파일만 끌어다 놓으면 바로 반영됩니다.';
     });
 
-    // GitHub Contents API 직접 커밋
     document.getElementById('publishGithubBtn').addEventListener('click', function () {
-      var owner = ghOwnerEl.value.trim();
-      var repo = ghRepoEl.value.trim();
-      var token = ghTokenEl.value.trim();
-      if (!owner || !repo || !token) {
-        ghStatusEl.className = 'diag-result err';
-        ghStatusEl.textContent = '❌ GitHub 아이디, 저장소 이름, Personal Access Token을 모두 입력해 주세요.';
-        return;
-      }
-      saveGithubPrefs();
-
-      var apiUrl = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/contents/surveys.json';
-      var headers = {
-        Authorization: 'Bearer ' + token,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      };
-
-      ghStatusEl.className = 'diag-result';
-      ghStatusEl.textContent = '⏳ GitHub 저장소의 surveys.json을 업데이트하는 중입니다...';
-
-      fetch(apiUrl, { method: 'GET', headers: headers })
-        .then(function (r) {
-          if (r.status === 404) return null;
-          if (!r.ok) {
-            return r.json().then(function (e) {
-              throw new Error((e && e.message) || ('HTTP ' + r.status));
-            });
-          }
-          return r.json();
-        })
-        .then(function (existing) {
-          var contentStr = JSON.stringify({ surveys: surveysList }, null, 2) + '\n';
-          var body = {
-            message: 'Update surveys.json from Hwaseong admin tool (' + surveysList.length + ' surveys)',
-            content: utf8ToBase64(contentStr)
-          };
-          if (existing && existing.sha) {
-            body.sha = existing.sha;
-          }
-          return fetch(apiUrl, {
-            method: 'PUT',
-            headers: headers,
-            body: JSON.stringify(body)
-          });
-        })
-        .then(function (r) {
-          return r.json().then(function (data) {
-            if (!r.ok) {
-              throw new Error((data && data.message) || ('HTTP ' + r.status));
-            }
-            return data;
-          });
-        })
-        .then(function () {
-          ghStatusEl.className = 'diag-result ok';
-          ghStatusEl.innerHTML =
-            '🚀 <strong>GitHub 반영 완료!</strong> (총 ' + surveysList.length + '개 추가 설문 저장됨)<br>' +
-            '약 1~2분 뒤 메인 페이지와 QR 포스터 생성기에 자동 반영됩니다.';
-        })
-        .catch(function (err) {
-          ghStatusEl.className = 'diag-result err';
-          ghStatusEl.innerHTML =
-            '❌ GitHub 저장 실패: ' + esc(err.message) + '<br>' +
-            '• 토큰 권한에 해당 저장소의 <strong>Contents: Read and write</strong>가 켜져 있는지 확인해 주세요.<br>' +
-            '• 토큰 설정이 번거로우면 옆의 <strong>[💾 surveys.json 파일 다운로드]</strong>로 수동 업로드하실 수 있습니다.';
-        });
+      publishToGithub();
     });
 
-    // GitHub에서 최신 surveys.json 불러오기 (로컬 file://에서도 편집 가능)
     document.getElementById('syncFromGithubBtn').addEventListener('click', function () {
       var owner = ghOwnerEl.value.trim();
       var repo = ghRepoEl.value.trim();
@@ -673,11 +497,13 @@
         })
         .then(function (data) {
           var parsed = JSON.parse(base64ToUtf8(data.content || ''));
+          hiddenBuiltins = Array.isArray(parsed && parsed.hiddenBuiltins) ? parsed.hiddenBuiltins : [];
           surveysList = Array.isArray(parsed && parsed.surveys) ? parsed.surveys : [];
+          renderBuiltinList();
           renderSavedList();
           onSurveysChanged(surveysList);
           ghStatusEl.className = 'diag-result ok';
-          ghStatusEl.textContent = '✅ GitHub에서 현재 등록된 설문 ' + surveysList.length + '건을 불러왔습니다.';
+          ghStatusEl.textContent = '✅ GitHub에서 추가 설문 ' + surveysList.length + '건, 숨김 기본설문 ' + hiddenBuiltins.length + '건을 불러왔습니다.';
         })
         .catch(function (err) {
           ghStatusEl.className = 'diag-result err';
@@ -687,6 +513,7 @@
 
     initGithubFields();
     renderDraftQuestions();
+    renderBuiltinList();
     loadExistingSurveys();
   };
 })();

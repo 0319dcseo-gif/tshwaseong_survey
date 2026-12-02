@@ -130,22 +130,23 @@ window.SURVEY_CONFIG = {
 
 ---
 
-## 5단계. AI 토큰 없이 PDF로 새 설문 추가 & GitHub 바로 반영하기
+## 5단계. AI 토큰 없이 설문 추가·삭제 및 GitHub 바로 반영하기
 
-관리자 도구(상단 🔒 자물쇠 → 비밀번호 입력)의 **[새 설문 추가]** 기능을 쓰면 AI 토큰을 전혀 쓰지 않고 새 설문을 계속 늘릴 수 있습니다.
+관리자 도구(상단 🔒 자물쇠 → 비밀번호 입력)의 **[📝 설문 추가·삭제·GitHub]** 탭에서 설문을 직접 추가·수정·삭제하고 GitHub에 바로 반영할 수 있습니다.
 
-### ① PDF 업로드 또는 직접 문항 추가
-1. 한글(HWP)·워드에서 **[PDF로 저장]**한 텍스트 PDF 설문지를 업로드하면 브라우저 내 `PDF.js`가 제목·문항·객관식 보기를 자동 추출합니다.
-   - *참고*: 스캐너로 찍은 **이미지(사진) PDF**는 텍스트 레이어가 없어 자동 추출이 안 되므로, 원본 문서를 PDF로 다시 저장하거나 `[+ 문항 직접 추가]` 버튼으로 바로 작성해 주세요.
-2. 문항 유형(`0~10점 슬라이더`, `5점 척도`, `객관식`, `주관식` 등)을 확인·수정한 뒤 **`[👁️ 설문 미리보기]`**로 모바일 화면을 확인하고 **`[✓ 아래 등록 목록에 추가]`**를 누릅니다.
+### ① 설문 만들기 & 기존 설문 삭제
+- 지원 문항 유형: **글 입력(짧은 한 줄 / 긴 의견)**, **가로 배치 객관식(단일 선택 / 중복 선택 가능)**, **0~10점 슬라이더**, **5점 척도**, **숫자 입력**, **날짜 선택**
+- **기존 설문 삭제/숨김**: 추가한 설문은 `[삭제]` 버튼으로 제거할 수 있고, 기본 3개 설문(`개인택시/버스양성/일반과정`)도 진행하지 않을 때 `[메인에서 삭제(숨김)]` 버튼으로 숨길 수 있습니다.
 
-### ② GitHub에 바로 반영하는 2가지 방법
-- **방법 1 (토큰 없이 수동 업로드)**: **`[💾 surveys.json 파일 다운로드]`** 클릭 → GitHub 저장소 메인에서 `Add file → Upload files`로 `surveys.json` 파일 1개만 덮어쓰기!
-- **방법 2 (웹에서 원클릭 자동 반영 - GitHub Token 최초 1회 발급)**:
-  1. GitHub 로그인 → 오른쪽 위 프로필 사진 → **[Settings]** → 왼쪽 맨 아래 **[Developer settings]**
-  2. **[Personal access tokens] → [Fine-grained tokens] → [Generate new token]** 클릭
-  3. **Repository access**에서 **`Only select repositories`** 선택 → `hwaseong-survey` 저장소 1개만 지정
-  4. **Permissions → Repository permissions → Contents**를 **`Read and write`**로 변경 → 맨 아래 **[Generate token]** 클릭 후 `github_pat_...` 복사
-  5. 관리자 도구(`qr.html`)의 **GitHub Personal Access Token** 칸에 붙여넣고 **`[🚀 GitHub에 바로 저장 · 배포하기]`** 클릭!
-  > ⚠️ **보안 주의**: 발급한 GitHub Token은 절대 `config.js` 등 코드 파일에 적지 말고, 관리자 도구 화면의 입력 칸(내 PC 브라우저 `localStorage`)에만 사용하세요.
+### ② GitHub Token 만료 기간 설정 (7일 만료 방지!)
+- **방법 A (가장 안전 · 최대 1년 유지)**:
+  1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
+  2. **Expiration**을 **`Custom`**으로 선택해 최대 **366일(1년)**로 지정
+  3. **Repository access**: `Only select repositories` → 내 설문 저장소 1개만 선택
+  4. **Repository permissions → Contents**: **`Read and write`** → 발급
+- **방법 B (화성센터 전용 계정 추천 · 영구 만료 없음)**:
+  1. GitHub → **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)**
+  2. **Expiration**: **`No expiration (만료 없음)`** 선택
+  3. **`public_repo`** 항목만 체크 → 발급
+  > ⚠️ **보안 주의**: 발급한 토큰은 절대 `config.js` 코드 파일에 적지 말고, 관리자 도구 화면의 입력 칸(내 PC 브라우저 `localStorage`)에만 사용하세요.
 

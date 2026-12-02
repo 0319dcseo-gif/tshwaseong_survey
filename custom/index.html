@@ -45,6 +45,36 @@
   .scale5-btn.selected .scale5-txt {
     color: #ffffff;
   }
+  /* 가로 배치 객관식(단일/중복) 그리드 */
+  .choice-inline-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .choice-inline-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .choice-tile input[type='checkbox'] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .choice-check.square {
+    border-radius: 6px;
+  }
+  .multi-hint {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--brand-light);
+    color: var(--brand);
+    font-size: 11.5px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
   .empty-state {
     text-align: center;
     padding: 40px 20px;
@@ -187,6 +217,12 @@
       .replace(/"/g, '&quot;');
   }
 
+  function pickChoiceGridClass(opts) {
+    var allShort = opts.every(function (o) { return String(o).length <= 6; });
+    if (opts.length === 3 && allShort) return 'choice-inline-3';
+    return 'choice-inline-2';
+  }
+
   function showEmpty(msg) {
     document.getElementById('surveyTitle').textContent = '설문 안내';
     document.getElementById('surveyDesc').textContent = '';
@@ -285,25 +321,30 @@
           '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
           '<div class="scale5-row">' + s5Btns + '</div>' +
           '<div class="error-msg" id="qerr_' + idx + '">항목을 선택해 주세요</div>';
-      } else if (q.type === 'radio') {
+      } else if (q.type === 'radio' || q.type === 'checkbox') {
+        var isMulti = q.type === 'checkbox';
         var opts = Array.isArray(q.options) && q.options.length > 0 ? q.options : ['예', '아니오'];
+        var gridCls = pickChoiceGridClass(opts);
         var tiles = opts.map(function (opt) {
+          var isLong = String(opt).length >= 16;
           return (
-            '<label class="choice-tile">' +
-            '<input type="radio" name="cq_' + idx + '" value="' + escapeHtml(opt) + '" data-qidx="' + idx + '">' +
-            '<span class="choice-check">✓</span>' +
+            '<label class="choice-tile' + (isLong ? ' full' : '') + '">' +
+            '<input type="' + (isMulti ? 'checkbox' : 'radio') + '" name="cq_' + idx + '" value="' + escapeHtml(opt) + '" data-qidx="' + idx + '">' +
+            '<span class="choice-check' + (isMulti ? ' square' : '') + '">✓</span>' +
             '<span class="choice-text">' + escapeHtml(opt) + '</span>' +
             '</label>'
           );
         }).join('');
         wrap.innerHTML =
-          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
-          '<div class="choice-list">' + tiles + '</div>' +
-          '<div class="error-msg" id="qerr_' + idx + '">항목을 선택해 주세요</div>';
+          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark +
+          (isMulti ? '<span class="multi-hint">중복 선택 가능</span>' : '') +
+          '</label>' +
+          '<div class="' + gridCls + '">' + tiles + '</div>' +
+          '<div class="error-msg" id="qerr_' + idx + '">' + (isMulti ? '하나 이상 선택해 주세요' : '항목을 선택해 주세요') + '</div>';
       } else if (q.type === 'textarea') {
         wrap.innerHTML =
           '<label class="q-label" for="qin_' + idx + '">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
-          '<textarea id="qin_' + idx + '" data-qidx="' + idx + '" placeholder="의견을 작성해 주세요"></textarea>' +
+          '<textarea id="qin_' + idx + '" data-qidx="' + idx + '" placeholder="내용을 자유롭게 작성해 주세요"></textarea>' +
           '<div class="error-msg" id="qerr_' + idx + '">내용을 입력해 주세요</div>';
       } else if (q.type === 'number' || q.type === 'date' || q.type === 'text') {
         var inputMode = q.type === 'number' ? ' inputmode="numeric"' : '';
@@ -356,7 +397,7 @@
     container.addEventListener('input', function (e) {
       if (e.target.classList.contains('score-slider')) {
         setSliderValue(parseInt(e.target.dataset.qidx, 10), parseInt(e.target.value, 10));
-      } else if (e.target.dataset.qidx !== undefined) {
+      } else if (e.target.dataset.qidx !== undefined && e.target.type !== 'radio' && e.target.type !== 'checkbox') {
         var idx = parseInt(e.target.dataset.qidx, 10);
         answerMap[idx] = e.target.value.trim();
         document.getElementById('qerr_' + idx).classList.remove('show');
@@ -374,6 +415,18 @@
           r.closest('.choice-tile').classList.toggle('checked', r.checked);
         });
         document.getElementById('qerr_' + idx).classList.remove('show');
+        updateProgress();
+      } else if (e.target.type === 'checkbox') {
+        var cidx = parseInt(e.target.dataset.qidx, 10);
+        var selected = [];
+        document.querySelectorAll('input[name="' + e.target.name + '"]').forEach(function (cb) {
+          cb.closest('.choice-tile').classList.toggle('checked', cb.checked);
+          if (cb.checked) selected.push(cb.value);
+        });
+        answerMap[cidx] = selected.join(', ');
+        if (selected.length > 0) {
+          document.getElementById('qerr_' + cidx).classList.remove('show');
+        }
         updateProgress();
       }
     });

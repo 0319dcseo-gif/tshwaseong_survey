@@ -154,7 +154,7 @@
 
   <div class="portal-grid" id="portalGrid">
     <!-- 1. 개인택시 양수교육 설문 -->
-    <a class="portal-card" href="./taxi/">
+    <a class="portal-card" data-builtin="taxi" href="./taxi/">
       <div class="portal-icon-box taxi" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M10 2h4"/>
@@ -173,7 +173,7 @@
     </a>
 
     <!-- 2. 버스양성과정 설문 -->
-    <a class="portal-card" href="./bus/">
+    <a class="portal-card" data-builtin="bus" href="./bus/">
       <div class="portal-icon-box bus" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="3" width="16" height="14" rx="2"/>
@@ -193,7 +193,7 @@
     </a>
 
     <!-- 3. 일반과정 설문 -->
-    <a class="portal-card" href="./general/">
+    <a class="portal-card" data-builtin="general" href="./general/">
       <div class="portal-icon-box general" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
@@ -282,12 +282,19 @@
     if (e.key === 'Escape') closeModal();
   });
 
-  // 관리자 도구에서 PDF/빌더로 추가한 설문(surveys.json) 자동 표시
+  // 관리자 도구에서 설정한 숨김 기본 설문 및 추가 설문(surveys.json) 자동 반영
   if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
     fetch('./surveys.json?v=' + Date.now())
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
-        var list = (data && data.surveys) || [];
+        if (!data) return;
+        var hidden = Array.isArray(data.hiddenBuiltins) ? data.hiddenBuiltins : [];
+        hidden.forEach(function (key) {
+          var card = document.querySelector('[data-builtin="' + key + '"]');
+          if (card) card.style.display = 'none';
+        });
+
+        var list = Array.isArray(data.surveys) ? data.surveys : [];
         var grid = document.getElementById('portalGrid');
         if (!grid || list.length === 0) return;
 
