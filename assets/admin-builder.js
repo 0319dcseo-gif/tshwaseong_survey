@@ -120,18 +120,19 @@
       qListEl.innerHTML = draftQuestions
         .map(function (q, i) {
           var needsOpts = q.type === 'radio' || q.type === 'checkbox';
+          var isSection = q.type === 'section';
           var optsStr = (q.options || []).join(', ');
           return (
             '<div class="builder-q-item" data-qidx="' + i + '">' +
               '<div class="builder-q-head">' +
-                '<span class="builder-q-num">문항 ' + (i + 1) + '</span>' +
+                '<span class="builder-q-num">' + (isSection ? '안내 문구 ' : '문항 ') + (i + 1) + '</span>' +
                 '<div class="builder-q-btns">' +
                   '<button type="button" class="mini-btn" data-act="up" data-qidx="' + i + '">↑</button>' +
                   '<button type="button" class="mini-btn" data-act="down" data-qidx="' + i + '">↓</button>' +
                   '<button type="button" class="mini-btn danger" data-act="del" data-qidx="' + i + '">삭제</button>' +
                 '</div>' +
               '</div>' +
-              '<input type="text" class="bq-label" data-qidx="' + i + '" value="' + esc(q.label) + '" placeholder="설문 문항 내용을 입력하세요 (예: 성별, 소속 회사명, 가장 유익했던 내용)">' +
+              '<input type="text" class="bq-label" data-qidx="' + i + '" value="' + esc(q.label) + '" placeholder="설문 문항 내용을 입력하세요 (예: 차량 급발진 사고의 원인)">' +
               '<div class="builder-q-row">' +
                 '<select class="bq-type" data-qidx="' + i + '">' +
                   '<option value="text"' + (q.type === 'text' ? ' selected' : '') + '>글 입력 (짧은 한 줄)</option>' +
@@ -142,13 +143,17 @@
                   '<option value="scale5"' + (q.type === 'scale5' ? ' selected' : '') + '>5점 척도 (매우불만족~매우만족)</option>' +
                   '<option value="number"' + (q.type === 'number' ? ' selected' : '') + '>숫자 입력</option>' +
                   '<option value="date"' + (q.type === 'date' ? ' selected' : '') + '>날짜 선택</option>' +
+                  '<option value="section"' + (q.type === 'section' ? ' selected' : '') + '>안내 문구 / 소제목 (입력칸 없음)</option>' +
                 '</select>' +
-                '<label class="bq-req-label">' +
-                  '<input type="checkbox" class="bq-req" data-qidx="' + i + '"' + (q.required !== false ? ' checked' : '') + '> 필수' +
-                '</label>' +
+                (isSection
+                  ? ''
+                  : '<label class="bq-req-label"><input type="checkbox" class="bq-req" data-qidx="' + i + '"' + (q.required !== false ? ' checked' : '') + '> 필수</label>') +
               '</div>' +
+              (isSection
+                ? ''
+                : '<div style="margin-top:8px;"><input type="text" class="bq-short" data-qidx="' + i + '" value="' + esc(q.shortLabel || '') + '" placeholder="구글 시트 요약 열 이름 (비워두면 자동 요약됨, 예: 급발진 원인)"></div>') +
               '<div class="bq-opts-wrap" style="display:' + (needsOpts ? 'block' : 'none') + ';margin-top:8px;">' +
-                '<input type="text" class="bq-opts" data-qidx="' + i + '" value="' + esc(optsStr) + '" placeholder="보기를 쉼표(,)로 구분해 입력 (예: 남자, 여자 또는 체험교육, 교수진, 시설)">' +
+                '<input type="text" class="bq-opts" data-qidx="' + i + '" value="' + esc(optsStr) + '" placeholder="보기를 쉼표(,)로 구분해 입력 (예: 남자, 여자 또는 차량결함, 운전자 실수)">' +
               '</div>' +
             '</div>'
           );
@@ -226,7 +231,8 @@
             id: 'q' + (i + 1),
             type: q.type,
             label: q.label.trim(),
-            required: q.required !== false,
+            shortLabel: (q.shortLabel || '').trim(),
+            required: q.type === 'section' ? false : q.required !== false,
             options: needsOpts ? (q.options || []) : []
           };
         })
@@ -312,6 +318,8 @@
       if (isNaN(idx) || !draftQuestions[idx]) return;
       if (e.target.classList.contains('bq-label')) {
         draftQuestions[idx].label = e.target.value;
+      } else if (e.target.classList.contains('bq-short')) {
+        draftQuestions[idx].shortLabel = e.target.value;
       } else if (e.target.classList.contains('bq-opts')) {
         draftQuestions[idx].options = e.target.value
           .split(',')

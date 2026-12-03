@@ -75,6 +75,18 @@
     font-weight: 700;
     vertical-align: middle;
   }
+  .section-notice {
+    padding: 14px 16px;
+    background: var(--brand-light);
+    border-left: 4px solid var(--brand);
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--brand-dark);
+    line-height: 1.55;
+    word-break: keep-all;
+    margin: 22px 0 18px;
+  }
   .empty-state {
     text-align: center;
     padding: 40px 20px;
@@ -286,7 +298,17 @@
     var container = document.getElementById('questionsContainer');
     container.innerHTML = '';
 
+    var qDisplayNum = 0;
     (survey.questions || []).forEach(function (q, idx) {
+      if (q.type === 'section') {
+        var sec = document.createElement('div');
+        sec.className = 'section-notice';
+        sec.textContent = q.label || '';
+        container.appendChild(sec);
+        return;
+      }
+
+      qDisplayNum++;
       var wrap = document.createElement('div');
       wrap.className = q.type === 'slider10' ? 'rating-card' : 'question';
       wrap.id = 'qwrap_' + idx;
@@ -299,7 +321,7 @@
         }
         wrap.innerHTML =
           '<div class="rating-top">' +
-          '<div class="rating-q"><span class="rating-q-num">' + (idx + 1) + '.</span>' + escapeHtml(q.label) + reqMark + '</div>' +
+          '<div class="rating-q"><span class="rating-q-num">' + qDisplayNum + '.</span>' + escapeHtml(q.label) + reqMark + '</div>' +
           '<div class="rating-status-row">' +
           '<span class="rating-hint" id="qhint_' + idx + '">슬라이더를 밀거나 숫자를 눌러주세요</span>' +
           '<span class="score-pill" id="qpill_' + idx + '">미선택</span>' +
@@ -318,7 +340,7 @@
             '</button>';
         }
         wrap.innerHTML =
-          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<label class="q-label">' + qDisplayNum + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
           '<div class="scale5-row">' + s5Btns + '</div>' +
           '<div class="error-msg" id="qerr_' + idx + '">항목을 선택해 주세요</div>';
       } else if (q.type === 'radio' || q.type === 'checkbox') {
@@ -336,20 +358,20 @@
           );
         }).join('');
         wrap.innerHTML =
-          '<label class="q-label">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark +
+          '<label class="q-label">' + qDisplayNum + '. ' + escapeHtml(q.label) + reqMark +
           (isMulti ? '<span class="multi-hint">중복 선택 가능</span>' : '') +
           '</label>' +
           '<div class="' + gridCls + '">' + tiles + '</div>' +
           '<div class="error-msg" id="qerr_' + idx + '">' + (isMulti ? '하나 이상 선택해 주세요' : '항목을 선택해 주세요') + '</div>';
       } else if (q.type === 'textarea') {
         wrap.innerHTML =
-          '<label class="q-label" for="qin_' + idx + '">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<label class="q-label" for="qin_' + idx + '">' + qDisplayNum + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
           '<textarea id="qin_' + idx + '" data-qidx="' + idx + '" placeholder="내용을 자유롭게 작성해 주세요"></textarea>' +
           '<div class="error-msg" id="qerr_' + idx + '">내용을 입력해 주세요</div>';
       } else if (q.type === 'number' || q.type === 'date' || q.type === 'text') {
         var inputMode = q.type === 'number' ? ' inputmode="numeric"' : '';
         wrap.innerHTML =
-          '<label class="q-label" for="qin_' + idx + '">' + (idx + 1) + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
+          '<label class="q-label" for="qin_' + idx + '">' + qDisplayNum + '. ' + escapeHtml(q.label) + reqMark + '</label>' +
           '<input type="' + q.type + '" id="qin_' + idx + '" data-qidx="' + idx + '"' + inputMode + ' placeholder="내용을 입력해 주세요">' +
           '<div class="error-msg" id="qerr_' + idx + '">내용을 입력해 주세요</div>';
       }
@@ -458,11 +480,11 @@
   function updateProgress() {
     if (!activeSurvey) return;
     var qs = activeSurvey.questions || [];
-    var reqQs = qs.filter(function (q) { return q.required !== false; });
+    var reqQs = qs.filter(function (q) { return q.type !== 'section' && q.required !== false; });
     var total = reqQs.length + 1;
     var done = document.getElementById('eduDate').value ? 1 : 0;
     qs.forEach(function (q, idx) {
-      if (q.required !== false && answerMap[idx] !== undefined && answerMap[idx] !== '') {
+      if (q.type !== 'section' && q.required !== false && answerMap[idx] !== undefined && answerMap[idx] !== '') {
         done++;
       }
     });
@@ -485,6 +507,7 @@
 
     var qs = (activeSurvey && activeSurvey.questions) || [];
     qs.forEach(function (q, idx) {
+      if (q.type === 'section') return;
       if (q.required !== false && (answerMap[idx] === undefined || answerMap[idx] === '')) {
         document.getElementById('qerr_' + idx).classList.add('show');
         var w = document.getElementById('qwrap_' + idx);
@@ -506,12 +529,15 @@
       submissionId = 'HSC-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
     }
 
-    var answers = qs.map(function (q, idx) {
-      return {
+    var answers = [];
+    qs.forEach(function (q, idx) {
+      if (q.type === 'section') return;
+      answers.push({
         label: q.label,
+        shortLabel: q.shortLabel || '',
         type: q.type,
         value: answerMap[idx] !== undefined ? String(answerMap[idx]) : ''
-      };
+      });
     });
 
     var payload = {
